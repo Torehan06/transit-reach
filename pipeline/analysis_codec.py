@@ -17,8 +17,9 @@ File: public/data/analysis/<id>.bin.gz  (gzip of the byte layout below; all inte
         8 cpop   cell population, float32, byte-plane shuffled (all byte 0s, then all byte 1s, ...)
 
 Nodes are sorted along a Hilbert curve (16-bit grid over the bbox) so coordinate deltas are small.
-Only street nodes that matter are stored: degree != 2 nodes, snap nodes of populated cells and
-station connector nodes. A run of degree-2 nodes between two kept nodes becomes one edge whose weight
+Street components without a populated cell or station, and dead-end spurs whose tip is neither, are
+pruned first (no path between kept nodes can use them; header graphPruned: true). Only street nodes that
+matter are stored: degree != 2 nodes, snap nodes of populated cells and station connector nodes. A run of degree-2 nodes between two kept nodes becomes one edge whose weight
 is the exact sum of the chain's float32 edge weights (stored to 1 mm). Parallel edges are retained
 (consumers must take min, which both the TS loader's Dijkstra and validate_analysis do implicitly).
 chordMm(a,b) is round(1000 * hypot(dlon*cos(latMid)*111195, dlat*111195)) computed from the
@@ -120,17 +121,50 @@ def chord_mm(lon_a, lat_a, lon_b, lat_b) -> np.ndarray:
 
 
 # ── contraction ───────────────────────────────────────────────────────────────
-def contract_graph(n: int, u: np.ndarray, v: np.ndarray, w: np.ndarray, keep: np.ndarray
+def prune_mask(n: int, u: np.ndarray, v: np.ndarray, keep: np.ndarray) -> np.ndarray:
+    """Edges that can lie on a shortest path between two kept nodes (cells' snap nodes, station connectors).
+
+    Drops connected components without a kept node, then repeatedly strips dead-end spurs whose tip
+    is not kept. Neither can be crossed by a path between kept nodes, so every kept-to-kept distance
+    (and so every coverage figure) is unchanged. Self-loops are dropped too.
+    """
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    u = np.asarray(u, dtype=np.int64)
+    v = np.asarray(v, dtype=np.int64)
+    keep = np.asarray(keep, dtype=bool)
+    alive = u != v
+    if n == 0 or not alive.any():
+        return alive
+    adj = coo_matrix((np.ones(int(alive.sum()), dtype=np.int8), (u[alive], v[alive])), shape=(n, n))
+    _, comp = connected_components(adj, directed=False)
+    comp_has_keep = np.zeros(comp.max() + 1, dtype=bool)
+    comp_has_keep[comp[keep]] = True
+    alive &= comp_has_keep[comp[u]]
+    while True:
+        deg = np.bincount(np.concatenate([u[alive], v[alive]]), minlength=n)
+        tip = (deg == 1) & ~keep
+        rm = alive & (tip[u] | tip[v])
+        if not rm.any():
+            return alive
+        alive &= ~rm
+
+
+def contract_graph(n: int, u: np.ndarray, v: np.ndarray, w: np.ndarray, keep: np.ndarray, prune: bool = True
                    ) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     """Contract degree-2 chains. Returns (old_ids_kept, new_u, new_v, new_w64, old_to_new).
 
+    With prune (default), edges no kept-to-kept shortest path can use are removed first (prune_mask).
     A node survives if keep[node], its degree is not 2 (isolated degree-0 nodes are dropped unless
     kept explicitly), or it was forced to survive to break a closed loop back to one kept node.
+    Float64 weights are summed exactly as given (used when re-contracting decoded mm weights);
+    anything else is treated as the router's float32.
     """
     u = np.asarray(u, dtype=np.int64)
     v = np.asarray(v, dtype=np.int64)
-    w = np.asarray(w, dtype=np.float32)
-    ok = u != v
+    w = np.asarray(w)
+    w = w if w.dtype == np.float64 else w.astype(np.float32)
+    ok = prune_mask(n, u, v, keep) if prune else (u != v)
     u, v, w = u[ok], v[ok], w[ok]
     m = len(u)
     deg = np.bincount(np.concatenate([u, v]), minlength=n)

@@ -35,7 +35,7 @@ class ContractionTest(unittest.TestCase):
                  (11, 12, 1.0), (12, 13, 1.0), (13, 11, 1.0)]
         u = np.array([e[0] for e in edges]); v = np.array([e[1] for e in edges]); w = np.array([e[2] for e in edges], dtype=np.float32)
         keep = np.zeros(14, dtype=bool); keep[0] = True
-        kept, nu, nv, nw, old_to_new = contract_graph(14, u, v, w, keep)
+        kept, nu, nv, nw, old_to_new = contract_graph(14, u, v, w, keep, prune=False)
         # chain nodes 4,5 and spur middle 6 are gone; ring 11-13 is dropped; loop gets one midpoint
         self.assertNotIn(4, kept); self.assertNotIn(5, kept); self.assertNotIn(6, kept)
         self.assertTrue(all(x not in kept for x in (11, 12, 13)))
@@ -46,6 +46,29 @@ class ContractionTest(unittest.TestCase):
         pair = {old_to_new[0], old_to_new[2]}
         chain = [x for a, b, x in zip(nu, nv, nw) if {a, b} == pair]
         self.assertAlmostEqual(min(chain), 22.75, places=4)
+
+    def test_pruning_keeps_kept_to_kept_distances(self):
+        rng = np.random.default_rng(11)
+        for _ in range(40):
+            n = 300
+            u = rng.integers(0, n, 420); v = rng.integers(0, n, 420)
+            w = rng.uniform(1, 100, 420).astype(np.float32)
+            keep = np.zeros(n, dtype=bool); keep[rng.choice(n, 30, replace=False)] = True
+            ks = np.flatnonzero(keep)
+            kept, nu, nv, nw, o2n = contract_graph(n, u, v, w, keep)
+            full = np.array([dist(n, u, v, w, [k])[ks] for k in ks])
+            small = np.array([dist(len(kept), nu, nv, nw, [int(o2n[k])])[o2n[ks]] for k in ks])
+            np.testing.assert_allclose(np.where(np.isinf(small), -1, small), np.where(np.isinf(full), -1, full), atol=1e-4)
+            self.assertLessEqual(len(nu), len(contract_graph(n, u, v, w, keep, prune=False)[1]))
+
+    def test_spur_and_keepless_component_are_pruned(self):
+        # path 0-1-2 (0 and 2 kept), spur 1-3-4, separate keep-less triangle 5-6-7
+        u = np.array([0, 1, 1, 3, 5, 6, 7]); v = np.array([1, 2, 3, 4, 6, 7, 5])
+        w = np.ones(7, dtype=np.float32)
+        keep = np.zeros(8, dtype=bool); keep[[0, 2]] = True
+        kept, nu, nv, nw, _ = contract_graph(8, u, v, w, keep)
+        self.assertEqual(sorted(kept.tolist()), [0, 2])
+        self.assertEqual(nw.tolist(), [2.0])
 
     def test_random_graphs_match_scipy(self):
         rng = np.random.default_rng(7)

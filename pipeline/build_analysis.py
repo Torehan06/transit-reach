@@ -389,7 +389,7 @@ def build(city, rebuild_on_mismatch=False):
     cnode_new = np.where(cnode >= 0, old_to_new[np.where(cnode >= 0, cnode, 0)], -1)
     meta = {'boundary': city['boundary_desc'], 'stationFingerprint': fingerprint,
             'districtsAvailable': bool(districts), 'districtSource': district_source,
-            'districtPopulationAssignedFraction': coverage, 'provenance': provenance}
+            'districtPopulationAssignedFraction': coverage, 'provenance': provenance, 'graphPruned': True}
     if unavailable_reason:
         meta['districtUnavailableReason'] = unavailable_reason
     dlist = [{'name': name, 'geometry': simplify_geometry(geom)} for name, geom in districts] + [{'name': 'Unassigned', 'geometry': None}]
@@ -444,6 +444,63 @@ def convert_v1(cid, backup_dir=None):
     return bool(b.get('districtsAvailable'))
 
 
+def repack(cid):
+    """Re-contract an existing v2 bundle with dead-end/component pruning, without OpenStreetMap.
+
+    Works on the decoded integers (coordinates 1e-6 deg, weights mm), so the result is what a fresh
+    build would store; every cell's per-mode walking distance must come out unchanged (to 1 mm).
+    """
+    from analysis_codec import decode_v2
+    from validate_analysis import load_any, mode_node_distances, summary_entry_for, validate
+    path = OUT / f'{cid}.bin.gz'
+    d = decode_v2(path.read_bytes())
+    h = d['header']
+    if h.get('graphPruned'):
+        return None
+    n = len(d['lon'])
+    cn = d['cell_node']
+    keep = np.zeros(n, dtype=bool)
+    keep[cn[cn >= 0]] = True
+    for _sid, _mode, conns in h['stations']:
+        for node, _w in conns:
+            keep[int(node)] = True
+    kept, nu, nv, nw, o2n = contract_graph(n, d['edge_a'], d['edge_b'], d['edge_w'].astype(np.float64), keep)
+    stations = [[sid, mode, [[int(o2n[int(node)]), w] for node, w in conns]] for sid, mode, conns in h['stations']]
+    cn_new = np.where(cn >= 0, o2n[np.where(cn >= 0, cn, 0)], -1)
+    meta = {k: v for k, v in h.items() if k not in ('version', 'counts', 'stations', 'districts')}
+    meta['graphPruned'] = True
+    meta['provenance'] = dict(h.get('provenance') or {}, repacked=datetime.date.today().isoformat())
+    raw = encode_v2(meta, d['lon'][kept], d['lat'][kept], nu, nv, nw, cn_new, d['cell_snap'], d['cell_pop'],
+                    d['cell_district'], stations, h['districts'])
+    tmp = OUT / f'{cid}.repack.bin.gz'
+    write_v2(tmp, raw)
+    try:
+        # Same cells, same order: per-mode walking distance of every cell, before vs after.
+        old_g = {'n': n, 'ea': d['edge_a'], 'eb': d['edge_b'], 'ew': d['edge_w'], 'stations': h['stations']}
+        new_g = {'n': len(kept), 'ea': nu, 'eb': nv, 'ew': nw, 'stations': stations}
+        valid = cn >= 0
+        worst = 0.0
+        for mode in sorted({s[1] for s in h['stations']}):
+            a, b = mode_node_distances(old_g, mode), mode_node_distances(new_g, mode)
+            da = a[cn[valid]] + d['cell_snap'][valid]
+            db = b[cn_new[valid]] + d['cell_snap'][valid]
+            assert np.array_equal(np.isfinite(da), np.isfinite(db)), f'{mode}: reachable cells differ'
+            fin = np.isfinite(da)
+            if fin.any():
+                worst = max(worst, float(np.abs(da[fin] - db[fin]).max()))
+        # The written file must decode to the same graph and still reproduce the published curves.
+        written = load_any(tmp)
+        assert written['n'] == len(kept) and len(written['ea']) == len(nu), 'written bundle does not round-trip'
+        assert worst <= 0.0015, f'cell distances moved by {worst:.4f} m'
+        validate(tmp, summary_entry_for(cid))
+    except Exception:
+        tmp.unlink(missing_ok=True)
+        raise
+    before = path.stat().st_size
+    tmp.replace(path)
+    return before, path.stat().st_size, worst
+
+
 def read_v2_header(path):
     import struct
     with gzip.open(path, 'rb') as f:
@@ -489,6 +546,8 @@ def main():
     parser.add_argument('--rebuild-on-mismatch', action='store_true', help='if stations differ from published data, run build_city for the city first')
     parser.add_argument('--cleanup', action='store_true', help='delete cached pbf slices after each city')
     parser.add_argument('--manifest-only', action='store_true')
+    parser.add_argument('--repack', action='store_true',
+                        help='prune and re-contract existing v2 bundles in place (no OSM); cell distances must not change')
     parser.add_argument('--refresh-tiles', action='store_true',
                         help=f'first re-run the full map build for cities whose PMTiles max zoom is not {TILE_MAXZOOM}')
     args = parser.parse_args()
@@ -503,6 +562,25 @@ def main():
     if unknown:
         parser.error(f'unknown city IDs: {sorted(unknown)}')
     targets = cities if args.all else [by_id[cid] for cid in args.cities]
+    if args.repack:
+        failed, before, after = [], 0, 0
+        for city in targets:
+            cid = city['id']
+            if not (OUT / f'{cid}.bin.gz').exists():
+                continue
+            try:
+                r = repack(cid)
+            except Exception as exc:
+                print(f'[repack][ERROR] {cid}: {exc}', file=sys.stderr)
+                failed.append(cid)
+                continue
+            if r is None:
+                continue
+            before += r[0]; after += r[1]
+            print(f'  [repack] {cid}: {r[0] / 1e6:.2f} -> {r[1] / 1e6:.2f} MB, max cell distance change {r[2] * 1000:.1f} mm', flush=True)
+        print(f'[repack] total {before / 1e6:.1f} -> {after / 1e6:.1f} MB; failed: {failed or "none"}')
+        write_manifest()
+        sys.exit(1 if failed else 0)
     if args.convert_v1:
         targets = [c for c in targets if (OUT / f"{c['id']}.json.gz").exists()]
     failed = []
