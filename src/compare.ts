@@ -3,25 +3,13 @@ import {
   formatArea,
   formatCompactPop,
   formatDistance,
-  formatMinutes,
-  medianWalkM,
 } from './stats';
 import { CONTINENTS, continentOf, fillCitySelect } from './regions';
-import { Diagnosis, diagnose } from './reach';
 import { renderScatter } from './scatter';
-import { rankable } from './urban';
-import { NresStats, nresPct } from './nres';
-import { AppState, CitySummary, CoverageStats, MODES, SummaryManifest } from './types';
-
-type SortKey = 'popPct' | 'areaPct' | 'coveredPop' | 'diag' | 'median' | 'nres' | 'stations' | 'name';
-
-interface RowData {
-  city: CitySummary;
-  stats: CoverageStats;
-  diag: Diagnosis | null;
-  median: number | null;
-  nres: number | null;
-}
+import { NresStats } from './nres';
+import { RowData, SortKey, displayCells, rankRows } from './ranking';
+import { buildRankingCsv } from './csv';
+import { AppState, CitySummary, MODES, SummaryManifest } from './types';
 
 export class CompareModal {
   private readonly backdrop: HTMLElement;
@@ -70,6 +58,7 @@ export class CompareModal {
       this.cityB = this.selectB.value;
       this.renderSideBySide();
     });
+    document.getElementById('compare-export')?.addEventListener('click', () => this.exportCsv());
     this.sortSelect.addEventListener('change', () => {
       this.sortKey = this.sortSelect.value as SortKey;
       this.renderTable();
@@ -227,51 +216,49 @@ export class CompareModal {
     }
   }
 
+  /** The single row list behind both the table and the CSV (region filter + sort applied). */
+  private rankedRows(): RowData[] {
+    if (!this.manifest || !this.state) return [];
+    return rankRows(this.manifest, {
+      modes: this.state.enabledModes,
+      distanceM: this.state.distanceM,
+      region: this.activeRegion,
+      sortKey: this.sortKey,
+      nresSource: this.nresSource,
+    });
+  }
+
+  private exportCsv(): void {
+    if (!this.state) return;
+    const state = this.state;
+    const csv = buildRankingCsv(this.rankedRows(), {
+      distanceM: state.distanceM,
+      unit: state.unit,
+      modes: state.enabledModes,
+      area: state.area,
+      generated: new Date().toISOString(),
+      hasNres: Boolean(this.nresSource),
+    });
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'transit-reach-ranking.csv';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 0);
+  }
+
   private renderTable(): void {
     if (!this.manifest || !this.state) return;
-
-    const rows: RowData[] = Object.values(this.manifest.cities)
-      .filter(rankable)
-      .filter((c) => this.activeRegion === 'All' || continentOf(c) === this.activeRegion)
-      .map((city) => ({
-        city,
-        stats: computeCityCoverage(
-          city,
-          this.state!.enabledModes,
-          this.state!.distanceM,
-          this.manifest!.bucket_step_m
-        ),
-        diag: diagnose(city, this.state!.enabledModes, this.manifest!.bucket_step_m),
-        median: medianWalkM(city, this.state!.enabledModes, this.manifest!.bucket_step_m),
-        nres: this.nresSource
-          ? nresPct(this.nresSource(city.id), this.state!.enabledModes, this.state!.distanceM, this.manifest!.bucket_step_m)
-          : null,
-      }));
-
-    rows.sort((a, b) => {
-      switch (this.sortKey) {
-        case 'popPct':
-          return b.stats.popPct - a.stats.popPct;
-        case 'areaPct':
-          return b.stats.areaPct - a.stats.areaPct;
-        case 'coveredPop':
-          return b.stats.coveredPop - a.stats.coveredPop;
-        case 'median':
-          return (a.median ?? 1e9) - (b.median ?? 1e9);
-        case 'nres':
-          return (b.nres ?? -1) - (a.nres ?? -1);
-        case 'diag':
-          return (b.diag?.rank ?? -1) - (a.diag?.rank ?? -1) || (b.diag?.near ?? 0) - (a.diag?.near ?? 0);
-        case 'stations':
-          return b.stats.activeStations - a.stats.activeStations;
-        case 'name':
-          return a.city.name.localeCompare(b.city.name);
-      }
-    });
-
+    const rows = this.rankedRows();
     this.tbody.closest('table')?.classList.toggle('no-nres', !this.nresSource);
     this.tbody.innerHTML = '';
+    const exportBtn = document.getElementById('compare-export');
+    if (exportBtn) {
+      exportBtn.textContent = `Export CSV (${rows.length})`;
+      exportBtn.title = 'Downloads every row of the current ranking (region filter and sort applied) with walk threshold, unit, modes and boundary definition';
+    }
     rows.forEach((row, idx) => {
+      const c = displayCells(row);
       const tr = document.createElement('tr');
       if (row.city.id === this.state!.cityId) tr.className = 'active-row';
 
@@ -282,21 +269,21 @@ export class CompareModal {
           <div class="city-meta">${row.city.country} · ${formatCompactPop(row.stats.totalPop)}</div>
         </td>
         <td class="bar-col">
-          <div class="cell-pct">${row.stats.popPct.toFixed(1)}%</div>
+          <div class="cell-pct">${c.popPct}%</div>
           <div class="mini-bar"><div class="mini-bar-fill pop-fill" style="width:${Math.min(100, row.stats.popPct)}%"></div></div>
         </td>
         <td class="bar-col">
-          <div class="cell-pct">${row.stats.areaPct.toFixed(1)}%</div>
+          <div class="cell-pct">${c.areaPct}%</div>
           <div class="mini-bar"><div class="mini-bar-fill area-fill" style="width:${Math.min(100, row.stats.areaPct)}%"></div></div>
         </td>
         <td class="diag-col">${
           row.diag
-            ? `<span class="diag diag-${row.diag.key}" title="${row.diag.label}">${row.diag.short}</span><span class="diag-nums">${row.diag.near.toFixed(0)}% → ${row.diag.far.toFixed(0)}%</span>`
+            ? `<span class="diag diag-${row.diag.key}" title="${row.diag.label}">${row.diag.short}</span><span class="diag-nums">${c.diagNear}% → ${c.diagFar}%</span>`
             : '—'
         }</td>
-        <td class="num-col">${row.median === null ? '40+ min' : formatMinutes(row.median)}</td>
-        <td class="num-col nres-col">${row.nres === null ? '—' : row.nres.toFixed(0) + '%'}</td>
-        <td class="num-col">${row.stats.activeStations}</td>
+        <td class="num-col">${c.median}</td>
+        <td class="num-col nres-col">${c.nres === '' ? '—' : c.nres + '%'}</td>
+        <td class="num-col">${c.stations}</td>
       `;
 
       tr.addEventListener('click', () => {

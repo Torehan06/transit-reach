@@ -69,6 +69,29 @@ def find_valid_components(
     return good_comps[labels]
 
 
+def station_connectors(st: MergedStation, valid_indices: np.ndarray, valid_kdtree: cKDTree) -> List[Tuple[int, float]]:
+    """Return the exact virtual-node links used by the baseline router."""
+    seen: Dict[int, float] = {}
+    if not len(valid_indices):
+        return []
+    pts = np.asarray(st.access_xy if st.access_xy else [(st.x, st.y)], dtype=np.float64)
+    k = min(3, len(valid_indices))
+    dists, idxs = valid_kdtree.query(pts, k=k, distance_upper_bound=250.0)
+    if k == 1:
+        dists, idxs = dists[:, None], idxs[:, None]
+    for row_d, row_idx in zip(dists, idxs):
+        for d, idx in zip(row_d, row_idx):
+            if np.isfinite(d) and idx < len(valid_indices):
+                node, weight = int(valid_indices[idx]), max(1.0, float(d))
+                seen[node] = min(weight, seen.get(node, weight))
+    if not seen:
+        d, idx = valid_kdtree.query([st.x, st.y], k=1, distance_upper_bound=600.0)
+        if np.isfinite(d) and idx < len(valid_indices):
+            seen[int(valid_indices[idx])] = max(1.0, float(d))
+    # The baseline CSR matrix stores float32 connector weights.
+    return [(node, float(np.float32(weight))) for node, weight in seen.items()]
+
+
 def compute_walking_distances(
     node_xy: np.ndarray,
     edge_u: np.ndarray,
@@ -109,41 +132,10 @@ def compute_walking_distances(
 
         for i, st in enumerate(mode_stations):
             v_node = n_nodes + i
-            connected = False
-            seen_street_nodes: Dict[int, float] = {}
-
-            access_pts = st.access_xy if st.access_xy else [(st.x, st.y)]
-            # Query up to 2 nearest street nodes per access point within 250m
-            pts_arr = np.asarray(access_pts, dtype=np.float64)
-            k_query = min(3, len(valid_indices))
-            dists, idxs = valid_kdtree.query(pts_arr, k=k_query, distance_upper_bound=250.0)
-            if k_query == 1:
-                dists = dists[:, None]
-                idxs = idxs[:, None]
-
-            for row_d, row_idx in zip(dists, idxs):
-                for d_val, idx_val in zip(row_d, row_idx):
-                    if np.isfinite(d_val) and idx_val < len(valid_indices):
-                        s_node = int(valid_indices[idx_val])
-                        w = max(1.0, float(d_val))
-                        if s_node not in seen_street_nodes or w < seen_street_nodes[s_node]:
-                            seen_street_nodes[s_node] = w
-                        connected = True
-
-            # Fallback up to 600m for piers / hilltop aerialways / suburban terminals
-            if not connected:
-                d_val, idx_val = valid_kdtree.query([st.x, st.y], k=1, distance_upper_bound=600.0)
-                if np.isfinite(d_val) and idx_val < len(valid_indices):
-                    s_node = int(valid_indices[idx_val])
-                    seen_street_nodes[s_node] = max(1.0, float(d_val))
-
-            for s_node, w in seen_street_nodes.items():
-                v_rows.append(v_node)
-                v_cols.append(s_node)
-                v_data.append(w)
-                v_rows.append(s_node)
-                v_cols.append(v_node)
-                v_data.append(w)
+            for s_node, w in station_connectors(st, valid_indices, valid_kdtree):
+                v_rows.extend((v_node, s_node))
+                v_cols.extend((s_node, v_node))
+                v_data.extend((w, w))
 
         if not v_rows:
             dist_by_mode[mode] = None

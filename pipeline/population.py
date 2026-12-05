@@ -8,7 +8,7 @@ import math
 import zipfile
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Dict, Iterator, List, Optional, Tuple
+from typing import Callable, Dict, Iterator, List, Optional, Tuple
 
 import numpy as np
 import pyproj
@@ -96,6 +96,7 @@ def process_population(
     routing: RoutingResult,
     cache_dir: Path,
     dots_geojsonseq_path: Optional[Path],
+    cell_callback: Optional[Callable] = None,
 ) -> PopulationResult:
     """Load GHSL cells inside city boundary, compute coverage curves, and stream tiered dots."""
     to_moll = pyproj.Transformer.from_crs("EPSG:4326", MOLLWEIDE_CRS, always_xy=True)
@@ -191,6 +192,10 @@ def process_population(
     snap_d, kd_idx = routing.valid_kdtree.query(cell_utm_xy, k=1, distance_upper_bound=500.0)
     snapped_ok = np.isfinite(snap_d) & (kd_idx < len(routing.valid_node_indices))
     street_nodes = np.where(snapped_ok, routing.valid_node_indices[np.minimum(kd_idx, len(routing.valid_node_indices) - 1)], -1)
+
+    if cell_callback is not None:
+        # Pass exactly the baseline cell centres, population and snapping results.
+        cell_callback(cell_mx, cell_my, cell_pop, street_nodes, snap_d)
 
     # Compute per-mode walking distance for every land cell
     cell_dist_by_mode: Dict[str, np.ndarray] = {}

@@ -1,0 +1,725 @@
+{
+ "amsterdam": {
+  "feeds": [
+   {
+    "name": "OVapi NL GTFS",
+    "url": "https://gtfs.ovapi.nl/nl/gtfs-nl.zip",
+    "file": "ovapi-nl.zip",
+    "license": "CC0 (OVapi / NDOV)"
+   }
+  ],
+  "timezone": "Europe/Amsterdam",
+  "matched_by": "Dutch national feed; feed bbox covers city; stations matched per stop by mode, name and 150 m"
+ },
+ "rotterdam": {
+  "feeds": [
+   {
+    "name": "OVapi NL GTFS",
+    "url": "https://gtfs.ovapi.nl/nl/gtfs-nl.zip",
+    "file": "ovapi-nl.zip",
+    "license": "CC0 (OVapi / NDOV)"
+   }
+  ],
+  "timezone": "Europe/Amsterdam",
+  "matched_by": "Dutch national feed; feed bbox covers city; stations matched per stop by mode, name and 150 m"
+ },
+ "the-hague": {
+  "feeds": [
+   {
+    "name": "OVapi NL GTFS",
+    "url": "https://gtfs.ovapi.nl/nl/gtfs-nl.zip",
+    "file": "ovapi-nl.zip",
+    "license": "CC0 (OVapi / NDOV)"
+   }
+  ],
+  "timezone": "Europe/Amsterdam",
+  "matched_by": "Dutch national feed; feed bbox covers city; stations matched per stop by mode, name and 150 m"
+ },
+ "utrecht": {
+  "feeds": [
+   {
+    "name": "OVapi NL GTFS",
+    "url": "https://gtfs.ovapi.nl/nl/gtfs-nl.zip",
+    "file": "ovapi-nl.zip",
+    "license": "CC0 (OVapi / NDOV)"
+   }
+  ],
+  "timezone": "Europe/Amsterdam",
+  "matched_by": "Dutch national feed; feed bbox covers city; stations matched per stop by mode, name and 150 m"
+ },
+ "delft": {
+  "feeds": [
+   {
+    "name": "OVapi NL GTFS",
+    "url": "https://gtfs.ovapi.nl/nl/gtfs-nl.zip",
+    "file": "ovapi-nl.zip",
+    "license": "CC0 (OVapi / NDOV)"
+   }
+  ],
+  "timezone": "Europe/Amsterdam",
+  "matched_by": "Dutch national feed; feed bbox covers city; stations matched per stop by mode, name and 150 m"
+ },
+ "ankara": {
+  "builder": "baskentray",
+  "timezone": "Europe/Istanbul",
+  "feeds": [
+   {
+    "name": "TCDD Taşımacılık Başkentray timetable PDFs",
+    "url": "https://www.tcddtasimacilik.gov.tr/baskentray/tr/gunluk-tren-saatleri"
+   }
+  ],
+  "matched_by": "Operator PDF for the Başkentray line (Sincan-Kayaş); see build_baskentray_schedules.py"
+ },
+ "_unavailable": {
+  "eindhoven": "No public/data/stations/eindhoven.json yet (covered by the OVapi feed once built)",
+  "san-francisco": "BART feed (mdb-53) expired 2026-08-30; no current direct feed",
+  "kuala-lumpur": "Prasarana Rapid Rail feed downloaded but no stops matched our stations (name mismatch); omitted rather than guessed",
+  "dublin": "LUAS feed (Transport for Ireland) returned HTTP 403 to an automated client",
+  "denver": "RTD GTFS returned HTTP 403 to an automated client",
+  "montreal": "STM GTFS returned HTTP 403 to an automated client",
+  "tel-aviv": "Israel national feed (gtfs.mot.gov.il) timed out",
+  "melbourne": "PTV GTFS is a zip of per-mode nested zips (not supported by the builder)",
+  "washington-dc": "WMATA GTFS requires an API key; only MARC/Baltimore feeds found without auth",
+  "london": "TfL/BODS timetable data requires registration/API key; no keyless direct GTFS in catalog",
+  "stockholm": "SL/Trafiklab GTFS requires an API key",
+  "atlanta": "MARTA GTFS has no keyless direct download in catalog",
+  "hong-kong": "Only an aggregate headway GTFS (no per-trip timetable) is available",
+  "singapore": "Only third-party generated GTFS; not official, skipped",
+  "vienna": "Wiener Linien feed returned HTTP 429 (rate limited) on repeated attempts",
+  "minneapolis": "Metro Transit feed download timed out repeatedly",
+  "pittsburgh": "Port Authority feed download timed out repeatedly",
+  "san-diego": "MTS feed download timed out"
+ },
+ "berlin": {
+  "feeds": [
+   {
+    "name": "Verkehrsverbund Berlin-Brandenburg (VBB)",
+    "url": "http://vbb.de/vbbgtfs",
+    "file": "mdb-782.zip",
+    "license": "http://vbb.de/vbbgtfs"
+   }
+  ],
+  "matched_by": "Mobility Database mdb-782 (Verkehrsverbund Berlin-Brandenburg (VBB), Berlin, DE): catalog bbox contains city bbox centre",
+  "timezone": "Europe/Berlin"
+ },
+ "hamburg": {
+  "feeds": [
+   {
+    "name": "Hamburger Verkehrsverbund GmbH (HVV)",
+    "url": "https://daten.transparenz.hamburg.de/Dataport.HmbTG.ZS.Webservice.GetRessource100/GetRessource100.svc/f0073555-962c-4d55-870e-b94bb676ad9d/Upload__hvv_Rohdaten_GTFS_Fpl_20260408.ZIP",
+    "file": "mdb-3362.zip",
+    "license": "https://www.govdata.de/dl-de/by-2-0"
+   }
+  ],
+  "matched_by": "Mobility Database mdb-3362 (Hamburger Verkehrsverbund GmbH (HVV), Hamburg, DE): catalog bbox contains city bbox centre",
+  "timezone": "Europe/Berlin"
+ },
+ "helsinki": {
+  "feeds": [
+   {
+    "name": "Helsingin seudun liikenne (HSL)",
+    "url": "http://dev.hsl.fi/gtfs/hsl.zip",
+    "file": "mdb-865.zip",
+    "license": "http://developer.reittiopas.fi/pages/en/home.php"
+   }
+  ],
+  "matched_by": "Mobility Database mdb-865 (Helsingin seudun liikenne (HSL), Helsinki, FI): catalog bbox contains city bbox centre",
+  "timezone": "Europe/Helsinki"
+ },
+ "prague": {
+  "feeds": [
+   {
+    "name": "Prazska integrovana doprava (PID)",
+    "url": "http://data.pid.cz/PID_GTFS.zip",
+    "file": "mdb-767.zip",
+    "license": "https://pid.cz/o-systemu/opendata/"
+   }
+  ],
+  "matched_by": "Mobility Database mdb-767 (Prazska integrovana doprava (PID), Prague, CZ): catalog bbox contains city bbox centre",
+  "timezone": "Europe/Prague"
+ },
+ "warsaw": {
+  "feeds": [
+   {
+    "name": "Warszawski Transport Publiczny (ZTM Warszawa)",
+    "url": "https://mkuran.pl/gtfs/warsaw.zip",
+    "file": "mdb-2092.zip",
+    "license": "http://creativecommons.org/publicdomain/zero/1.0/"
+   }
+  ],
+  "matched_by": "Mobility Database mdb-2092 (Warszawski Transport Publiczny (ZTM Wars, Warsaw, PL): catalog bbox contains city bbox centre",
+  "timezone": "Europe/Warsaw"
+ },
+ "budapest": {
+  "feeds": [
+   {
+    "name": "Budapesti Közlekedési Központ (BKK)",
+    "url": "https://go.bkk.hu/api/static/v1/public-gtfs/budapest_gtfs.zip",
+    "file": "mdb-990.zip"
+   }
+  ],
+  "matched_by": "Mobility Database mdb-990 (Budapesti Közlekedési Központ (BKK), Budapest, HU): catalog bbox contains city bbox centre",
+  "timezone": "Europe/Budapest"
+ },
+ "krakow": {
+  "feeds": [
+   {
+    "name": "Zarząd Transportu Publicznego w Krakowie (ZTP Kraków) - Tram",
+    "url": "https://gtfs.ztp.krakow.pl/GTFS_KRK_T.zip",
+    "file": "mdb-1270.zip",
+    "license": "https://ztp.krakow.pl"
+   }
+  ],
+  "matched_by": "Mobility Database mdb-1270 (Zarząd Transportu Publicznego w Krakowie, Krakow, PL): catalog bbox contains city bbox centre",
+  "timezone": "Europe/Warsaw"
+ },
+ "milan": {
+  "feeds": [
+   {
+    "name": "Azienda Trasporti MIlanesi (ATM) - Accessible to European users only",
+    "url": "https://dati.comune.milano.it/gtfs.zip",
+    "file": "mdb-2666.zip",
+    "license": "https://dati.comune.milano.it/dataset/ds929-orari-del-trasporto-pubblico-locale-nel-comune-di-milano-in-formato-gtfs"
+   }
+  ],
+  "matched_by": "Mobility Database mdb-2666 (Azienda Trasporti MIlanesi (ATM), Milan, IT): catalog bbox contains city bbox centre",
+  "timezone": "Europe/Rome"
+ },
+ "rome": {
+  "feeds": [
+   {
+    "name": "Roma Servizi per la Mobilità",
+    "url": "https://romamobilita.it/sites/default/files/rome_static_gtfs.zip",
+    "file": "mdb-1294.zip",
+    "license": "https://romamobilita.it/it/tecnologie/open-data/dataset",
+    "rail_commuter": true
+   }
+  ],
+  "matched_by": "Mobility Database mdb-1294 (Roma Servizi per la Mobilità, Rome, IT): catalog bbox contains city bbox centre",
+  "timezone": "Europe/Rome"
+ },
+ "madrid": {
+  "feeds": [
+   {
+    "name": "CRTM - Metros Ligeros de Madrid",
+    "url": "https://www.arcgis.com/sharing/rest/content/items/aaed26cc0ff64b0c947ac0bc3e033196/data",
+    "file": "mdb-2802.zip",
+    "rail_commuter": true
+   },
+   {
+    "name": "CRTM - Cercanías Madrid",
+    "url": "https://www.arcgis.com/sharing/rest/content/items/1a25440bf66f499bae2657ec7fb40144/data",
+    "file": "mdb-2720.zip",
+    "rail_commuter": true
+   }
+  ],
+  "matched_by": "Mobility Database mdb-2802, mdb-2720 (Consorcio Regional de Transportes de Madrid, ES): catalog bbox contains city bbox centre; Metro de Madrid itself has no open direct feed in the catalog",
+  "timezone": "Europe/Madrid"
+ },
+ "barcelona": {
+  "feeds": [
+   {
+    "name": "Railways of the Generalitat of Catalonia (Ferrocarrils de la Generalitat de Catalunya)",
+    "url": "https://www.fgc.cat/google/google_transit.zip",
+    "file": "mdb-1856.zip",
+    "license": "https://dadesobertes.fgc.cat/explore/?q=gtfs_zip",
+    "rail_commuter": true
+   },
+   {
+    "name": "TRAM Barcelona (Tranvía Metropolitano Barcelona)",
+    "url": "https://opendata.tram.cat/GTFS/zip/TBX.zip",
+    "file": "mdb-1003.zip",
+    "rail_commuter": true
+   },
+   {
+    "name": "TRAM Barcelona Besós (Tranvía Metropolitano Barcelona)",
+    "url": "https://opendata.tram.cat/GTFS/zip/TBS.zip",
+    "file": "mdb-1004.zip",
+    "rail_commuter": true
+   }
+  ],
+  "matched_by": "Mobility Database mdb-1856 (Railways of the Generalitat of Catalonia, Barcelona, ES): catalog bbox contains city bbox centre; mdb-1003 (TRAM Barcelona (Tranvía Metropolitano Ba, Barcelona, ES): catalog bbox does NOT contain city bbox centre; mdb-1004 (TRAM Barcelona Besós (Tranvía Metropolit, Barcelona, ES): catalog bbox does NOT contain city bbox centre",
+  "timezone": "Europe/Madrid"
+ },
+ "valencia": {
+  "feeds": [
+   {
+    "name": "MetroValencia",
+    "url": "http://www.metrovalencia.es/google_transit_feed/google_transit.zip",
+    "file": "mdb-1054.zip"
+   }
+  ],
+  "matched_by": "Mobility Database mdb-1054 (MetroValencia, Valencia, ES): catalog bbox contains city bbox centre",
+  "timezone": "Europe/Madrid"
+ },
+ "bilbao": {
+  "feeds": [
+   {
+    "name": "Metro Bilbao - Metro Bilbao",
+    "url": "https://ctb-gtfs.s3.eu-south-2.amazonaws.com/metrobilbao.zip",
+    "file": "mdb-3052.zip",
+    "license": "https://data.ctb.eus/en/pages/legal-notice"
+   }
+  ],
+  "matched_by": "Mobility Database mdb-3052 (Metro Bilbao, Bilbao, ES): catalog bbox contains city bbox centre",
+  "timezone": "Europe/Madrid"
+ },
+ "lisbon": {
+  "feeds": [
+   {
+    "name": "Metro de Lisboa (Metro)",
+    "url": "https://www.metrolisboa.pt/google_transit/googleTransit.zip",
+    "file": "tld-716.zip"
+   }
+  ],
+  "matched_by": "Mobility Database tld-716 (Metro de Lisboa (Metro), Avenidas Novas, PT): catalog bbox contains city bbox centre",
+  "timezone": "Europe/Lisbon"
+ },
+ "paris": {
+  "feeds": [
+   {
+    "name": "Île-de-France Mobilités - Réseaux urbains et interurbains d'Île-de-France Mobilités (IDFM)",
+    "url": "https://www.data.gouv.fr/api/1/datasets/r/d34a4b53-5d6d-41b5-9cd9-bb738637b7e9",
+    "file": "tdg-84306.zip",
+    "license": "https://wiki.lafabriquedesmobilites.fr/wiki/Licence_Mobilit%C3%A9s",
+    "rail_commuter": true
+   }
+  ],
+  "matched_by": "Mobility Database tdg-84306 (Île-de-France Mobilités, Paris, FR): catalog bbox contains city bbox centre",
+  "timezone": "Europe/Paris"
+ },
+ "lyon": {
+  "feeds": [
+   {
+    "name": "SYTRAL Mobilités - Réseau urbain TCL",
+    "url": "https://www.data.gouv.fr/api/1/datasets/r/abebedc6-28cf-4e2e-9c64-db57a40156f8",
+    "file": "tdg-81943.zip",
+    "license": "https://wiki.lafabriquedesmobilites.fr/wiki/Licence_Mobilit%C3%A9s"
+   }
+  ],
+  "matched_by": "Mobility Database tdg-81943 (SYTRAL Mobilités, Lyon, FR): catalog bbox contains city bbox centre",
+  "timezone": "Europe/Paris"
+ },
+ "toulouse": {
+  "feeds": [
+   {
+    "name": "Toulouse métropole - Réseau urbain Tisséo",
+    "url": "https://www.data.gouv.fr/api/1/datasets/r/64318177-f5b5-4144-a6be-2d0f22d26c77",
+    "file": "tdg-81678.zip",
+    "license": "https://opendatacommons.org/licenses/odbl/1.0/"
+   }
+  ],
+  "matched_by": "Mobility Database tdg-81678 (Toulouse métropole, Toulouse, FR): catalog bbox contains city bbox centre",
+  "timezone": "Europe/Paris"
+ },
+ "brussels": {
+  "feeds": [
+   {
+    "name": "Société des Transports Intercommunaux de Bruxelles/Maatschappij voor het Intercommunaal Vervoer te Brussel (STIB / MIVB)",
+    "url": "https://api-management-opendata-production.azure-api.net/api/gtfs/feed/stibmivb/static/",
+    "file": "mdb-3675.zip",
+    "license": "https://data.belgianmobility.io/en/terms.html"
+   }
+  ],
+  "matched_by": "Mobility Database mdb-3675 (Société des Transports Intercommunaux de, City of Brussels, BE): catalog bbox contains city bbox centre",
+  "timezone": "Europe/Brussels"
+ },
+ "munich": {
+  "feeds": [
+   {
+    "name": "Münchner Verkehrsgesellschaft (MVG) - Münchner Verkehrsgesellschaft",
+    "url": "https://www.mvg.de/static/gtfs/google_transit.zip",
+    "file": "mdb-2333.zip",
+    "license": "https://www.mvg.de/verbindungen/Fahrplandaten.html"
+   }
+  ],
+  "matched_by": "Mobility Database mdb-2333 (Münchner Verkehrsgesellschaft (MVG), Munich, DE): catalog bbox contains city bbox centre",
+  "timezone": "Europe/Berlin"
+ },
+ "copenhagen": {
+  "feeds": [
+   {
+    "name": "Rejseplanen - Denmark Aggregate",
+    "url": "https://www.rejseplanen.info/labs/GTFS.zip",
+    "file": "mdb-1292.zip"
+   }
+  ],
+  "matched_by": "Mobility Database mdb-1292 (Rejseplanen, Region of Southern Denmark, DK): catalog bbox contains city bbox centre",
+  "timezone": "Europe/Copenhagen"
+ },
+ "oslo": {
+  "feeds": [
+   {
+    "name": "Entur - Norway Aggregated",
+    "url": "https://storage.googleapis.com/marduk-production/outbound/gtfs/rb_norway-aggregated-gtfs.zip",
+    "file": "mdb-1078.zip",
+    "license": "https://developer.entur.org/stops-and-timetable-data"
+   }
+  ],
+  "matched_by": "Mobility Database mdb-1078 (Entur, Prague, CZ): catalog bbox contains city bbox centre",
+  "timezone": "Europe/Oslo"
+ },
+ "zagreb": {
+  "feeds": [
+   {
+    "name": "Zagrebački Električni Tramvaj",
+    "url": "https://zet.hr/gtfs-scheduled/latest",
+    "file": "tld-1071.zip"
+   }
+  ],
+  "matched_by": "Mobility Database tld-1071 (Zagrebački Električni Tramvaj, Zagreb, HR): catalog bbox contains city bbox centre",
+  "timezone": "Europe/Zagreb"
+ },
+ "chicago": {
+  "feeds": [
+   {
+    "name": "Chicago Transit Authority (CTA)",
+    "url": "https://www.transitchicago.com/downloads/sch_data/google_transit.zip",
+    "file": "mdb-389.zip"
+   }
+  ],
+  "matched_by": "Mobility Database mdb-389 (Chicago Transit Authority (CTA), Cook County, US): catalog bbox contains city bbox centre",
+  "timezone": "America/Chicago"
+ },
+ "boston": {
+  "feeds": [
+   {
+    "name": "Massachusetts Bay Transportation Authority (MBTA)",
+    "url": "https://cdn.mbta.com/MBTA_GTFS.zip",
+    "file": "mdb-437.zip",
+    "license": "https://www.mass.gov/files/documents/2017/10/27/develop_license_agree_0.pdf",
+    "rail_commuter": true
+   }
+  ],
+  "matched_by": "Mobility Database mdb-437 (Massachusetts Bay Transportation Authori, Suffolk County, US): catalog bbox contains city bbox centre",
+  "timezone": "America/New_York"
+ },
+ "new-york": {
+  "feeds": [
+   {
+    "name": "Metropolitan Transit Authority (MTA) - NYC Subway",
+    "url": "http://web.mta.info/developers/data/nyct/subway/google_transit.zip",
+    "file": "mdb-516.zip"
+   }
+  ],
+  "matched_by": "Mobility Database mdb-516 (Metropolitan Transit Authority (MTA), Bronx County, US): catalog bbox contains city bbox centre",
+  "timezone": "America/New_York"
+ },
+ "philadelphia": {
+  "feeds": [
+   {
+    "name": "Southeastern Pennsylvania Transportation Authority (SEPTA) - Rail",
+    "url": "https://www3.septa.org/developer/google_rail.zip",
+    "file": "mdb-503.zip",
+    "license": "https://www3.septa.org/developer/",
+    "rail_commuter": true
+   },
+   {
+    "name": "Southeastern Pennsylvania Transportation Authority (SEPTA) - Bus",
+    "url": "https://www3.septa.org/developer/google_bus.zip",
+    "file": "mdb-502.zip",
+    "license": "https://www3.septa.org/developer/",
+    "rail_commuter": true
+   }
+  ],
+  "matched_by": "Mobility Database mdb-503 (Southeastern Pennsylvania Transportation, Claymont, US): catalog bbox contains city bbox centre; mdb-502 (Southeastern Pennsylvania Transportation, Philadelphia County, US): catalog bbox contains city bbox centre",
+  "timezone": "America/New_York"
+ },
+ "los-angeles": {
+  "feeds": [
+   {
+    "name": "Los Angeles County Metropolitan Transportation Authority (LA Metro) - Rail",
+    "url": "https://gitlab.com/LACMTA/gtfs_rail/raw/master/gtfs_rail.zip",
+    "file": "mdb-30.zip",
+    "license": "https://developer.metro.net/terms-conditions/"
+   }
+  ],
+  "matched_by": "Mobility Database mdb-30 (Los Angeles County Metropolitan Transpor, Beverly Hills, US): catalog bbox contains city bbox centre",
+  "timezone": "America/Los_Angeles"
+ },
+ "seattle": {
+  "feeds": [
+   {
+    "name": "Sound Transit",
+    "url": "https://feeds.soundtransit.org/schedule.zip",
+    "file": "mdb-3728.zip",
+    "rail_commuter": true
+   }
+  ],
+  "matched_by": "Mobility Database mdb-3728 (Sound Transit, Seattle, US): catalog bbox contains city bbox centre",
+  "timezone": "America/Los_Angeles"
+ },
+ "portland": {
+  "feeds": [
+   {
+    "name": "TriMet, Portland Streetcar",
+    "url": "http://developer.trimet.org/schedule/gtfs.zip",
+    "file": "mdb-247.zip",
+    "rail_commuter": true
+   }
+  ],
+  "matched_by": "Mobility Database mdb-247 (TriMet, Portland Streetcar, Multnomah County, US): catalog bbox contains city bbox centre",
+  "timezone": "America/Los_Angeles"
+ },
+ "toronto": {
+  "feeds": [
+   {
+    "name": "Toronto Transit Commission (TTC)",
+    "url": "http://opendata.toronto.ca/toronto.transit.commission/ttc-routes-and-schedules/OpenData_TTC_Schedules.zip",
+    "file": "mdb-732.zip",
+    "license": "https://open.toronto.ca/dataset/ttc-routes-and-schedules/"
+   }
+  ],
+  "matched_by": "Mobility Database mdb-732 (Toronto Transit Commission (TTC), North York, CA): catalog bbox contains city bbox centre",
+  "timezone": "America/Toronto"
+ },
+ "vancouver": {
+  "feeds": [
+   {
+    "name": "TransLink Vancouver",
+    "url": "https://gtfs-static.translink.ca/gtfs/google_transit.zip",
+    "file": "mdb-696.zip",
+    "license": "https://www.translink.ca/about-us/doing-business-with-translink/app-developer-resources/gtfs/gtfs-data",
+    "rail_commuter": true
+   }
+  ],
+  "matched_by": "Mobility Database mdb-696 (TransLink Vancouver, Vancouver, CA): catalog bbox contains city bbox centre",
+  "timezone": "America/Vancouver"
+ },
+ "calgary": {
+  "feeds": [
+   {
+    "name": "Calgary Transit",
+    "url": "https://data.calgary.ca/download/npk7-z3bj/application%2Fzip",
+    "file": "mdb-712.zip",
+    "license": "https://data.calgary.ca/stories/s/u45n-7awa/"
+   }
+  ],
+  "matched_by": "Mobility Database mdb-712 (Calgary Transit, Calgary, CA): catalog bbox contains city bbox centre",
+  "timezone": "America/Edmonton"
+ },
+ "houston": {
+  "feeds": [
+   {
+    "name": "METRO Houston",
+    "url": "https://metro.resourcespace.com/pages/download.php?ref=4835&ext=zip",
+    "file": "mdb-2060.zip",
+    "license": "https://www.ridemetro.org/about/news-media/digital-assets"
+   }
+  ],
+  "matched_by": "Mobility Database mdb-2060 (METRO Houston, Harris County, US): catalog bbox contains city bbox centre",
+  "timezone": "America/Chicago"
+ },
+ "adelaide": {
+  "feeds": [
+   {
+    "name": "Adelaide Metro",
+    "url": "https://gtfs.adelaidemetro.com.au/v1/static/latest/google_transit.zip",
+    "file": "mdb-660.zip",
+    "rail_commuter": true
+   }
+  ],
+  "matched_by": "Mobility Database mdb-660 (Adelaide Metro, City of Onkaparinga, AU): catalog bbox contains city bbox centre",
+  "timezone": "Australia/Adelaide"
+ },
+ "perth": {
+  "feeds": [
+   {
+    "name": "Transperth",
+    "url": "http://www.transperth.wa.gov.au/TimetablePDFs/GoogleTransit/Production/google_transit.zip",
+    "file": "mdb-1086.zip",
+    "license": "https://www.transperth.wa.gov.au/About/Spatial-Data-Access",
+    "rail_commuter": true
+   }
+  ],
+  "matched_by": "Mobility Database mdb-1086 (Transperth, City Of Stirling, AU): catalog bbox contains city bbox centre",
+  "timezone": "Australia/Perth"
+ },
+ "wellington": {
+  "feeds": [
+   {
+    "name": "Metlink",
+    "url": "https://static.opendata.metlink.org.nz/v1/gtfs/full.zip",
+    "file": "mdb-1132.zip",
+    "license": "http://www.metlink.org.nz/customer-services/general-transit-feed-specification/",
+    "rail_commuter": true
+   }
+  ],
+  "matched_by": "Mobility Database mdb-1132 (Metlink, Wellington City, NZ): catalog bbox contains city bbox centre",
+  "timezone": "Pacific/Auckland"
+ },
+ "bengaluru": {
+  "feeds": [
+   {
+    "name": "Namma Metro",
+    "url": "https://raw.githubusercontent.com/Vonter/bmrcl-gtfs/main/gtfs/bmrcl.zip",
+    "file": "mdb-3634.zip"
+   }
+  ],
+  "matched_by": "Mobility Database mdb-3634 (Namma Metro, Anekal, IN): catalog bbox contains city bbox centre",
+  "timezone": "Asia/Kolkata"
+ },
+ "izmir": {
+  "feeds": [
+   {
+    "name": "TRAM İZMİR",
+    "url": "https://www.tramizmir.com/gtfs/rail-tramizmir-gtfs.zip",
+    "file": "mdb-1829.zip",
+    "license": "https://acikveri.bizizmir.com/dataset/toplu-ulasim-gtfs-verileri/resource/87cf8842-8d4b-4b09-b34f-5c8a4c9478e1"
+   },
+   {
+    "name": "METRO İZMİR",
+    "url": "https://www.izmirmetro.com.tr/gtfs/rail-metro-gtfs.zip",
+    "file": "mdb-1824.zip",
+    "license": "https://acikveri.bizizmir.com/dataset/toplu-ulasim-gtfs-verileri/resource/c2995cbe-2e89-451b-86e7-2cc2a4f4a94a"
+   }
+  ],
+  "matched_by": "Mobility Database mdb-1829 (TRAM İZMİR, Konak, TR): catalog bbox contains city bbox centre; mdb-1824 (METRO İZMİR, Balçova, TR): catalog bbox contains city bbox centre",
+  "timezone": "Europe/Istanbul"
+ },
+ "santiago": {
+  "feeds": [
+   {
+    "name": "Red Metropolitana de Movilida, EFE Trenes de Chile, Bus de Acercamiento Aeropuerto, Metro de Santiago - Dirección de Tra",
+    "url": "https://www.dtpm.cl/descargas/gtfs/GTFS_20260704.zip",
+    "file": "mdb-3357.zip",
+    "license": "https://www.dtpm.cl/index.php/gtfs-vigente"
+   }
+  ],
+  "matched_by": "Mobility Database mdb-3357 (Red Metropolitana de Movilida, EFE Trene, Santiago Metropolitan Region, CL): catalog bbox contains city bbox centre",
+  "timezone": "America/Santiago"
+ },
+ "cologne": {
+  "feeds": [
+   {
+    "name": "Verkehrsverbund Rhein-Sieg (VRS)",
+    "url": "http://download.vrsinfo.de/gtfs/google_transit.zip",
+    "file": "mdb-778.zip",
+    "license": "https://www.vrs.de/fahren/fahrplanauskunft/opendata-/-openservice"
+   }
+  ],
+  "matched_by": "Mobility Database mdb-778 (Verkehrsverbund Rhein-Sieg (VRS), Cologne, DE): catalog bbox contains city bbox centre",
+  "timezone": "Europe/Berlin"
+ },
+ "karlsruhe": {
+  "feeds": [
+   {
+    "name": "Karlsruher Verkehrsverbund",
+    "url": "https://projekte.kvv-efa.de/GTFS/google_transit.zip",
+    "file": "mdb-2231.zip",
+    "license": "https://www.kvv.de/fahrplan/fahrplaene/open-data.html"
+   }
+  ],
+  "matched_by": "Mobility Database mdb-2231 (Karlsruher Verkehrsverbund, Landkreis Karlsruhe, DE): catalog bbox contains city bbox centre",
+  "timezone": "Europe/Berlin"
+ },
+ "riga": {
+  "feeds": [
+   {
+    "name": "Rīgas Satiksme",
+    "url": "https://data.gov.lv/dati/dataset/6d78358a-0095-4ce3-b119-6cde5d0ac54f/resource/3f7719a3-cc74-416a-b3a6-d7933b0d655e/download/marsrutusaraksti06_2026.zip",
+    "file": "mdb-3502.zip",
+    "license": "https://data.gov.lv/dati/lv/dataset/marsrutu-saraksti-rigas-satiksme-sabiedriskajam-transportam"
+   }
+  ],
+  "matched_by": "Mobility Database mdb-3502 (Rīgas Satiksme, Rīga, LV): catalog bbox contains city bbox centre",
+  "timezone": "Europe/Riga"
+ },
+ "sofia": {
+  "feeds": [
+   {
+    "name": "Urban Mobility Center - Sofia Traffic",
+    "url": "https://gtfs.sofiatraffic.bg/api/v1/static",
+    "file": "mdb-2848.zip",
+    "license": "https://www.sofiatraffic.bg/bg/info-center/gtfs-danni"
+   }
+  ],
+  "matched_by": "Mobility Database mdb-2848 (Urban Mobility Center - Sofia Traffic, Vitosha, BG): catalog bbox contains city bbox centre",
+  "timezone": "Europe/Sofia"
+ },
+ "manchester": {
+  "feeds": [
+   {
+    "name": "Transport for Greater Manchester Arriva in the North West, Atlantic Travel, Bestway Travel, Belle Vue Coaches, Blackburn",
+    "url": "https://odata.tfgm.com/opendata/downloads/TfGMgtfsnew.zip",
+    "file": "mdb-1103.zip"
+   }
+  ],
+  "matched_by": "Mobility Database mdb-1103 (Transport for Greater Manchester Arriva , Manchester, GB): catalog bbox contains city bbox centre",
+  "timezone": "Europe/London"
+ },
+ "cleveland": {
+  "feeds": [
+   {
+    "name": "Greater Cleveland Regional Transit Authority",
+    "url": "https://www.riderta.com/sites/default/files/gtfs/latest/google_transit.zip",
+    "file": "mdb-406.zip",
+    "license": "http://www.riderta.com/developers"
+   }
+  ],
+  "matched_by": "Mobility Database mdb-406 (Greater Cleveland Regional Transit Autho, Cuyahoga County, US): catalog bbox contains city bbox centre",
+  "timezone": "America/New_York"
+ },
+ "baltimore": {
+  "feeds": [
+   {
+    "name": "Maryland Transit Administration - Light Rail",
+    "url": "https://mdotmta-gtfs.s3.amazonaws.com/mdotmta_gtfs_lightrail.zip",
+    "file": "mdb-469.zip"
+   },
+   {
+    "name": "Maryland Transit Administration Metro Subway - Metro SubwayLink",
+    "url": "https://mdotmta-gtfs.s3.amazonaws.com/mdotmta_gtfs_metro.zip",
+    "file": "mdb-470.zip"
+   }
+  ],
+  "matched_by": "Mobility Database mdb-469 (Maryland Transit Administration, Anne Arundel County, US): catalog bbox contains city bbox centre; mdb-470 (Maryland Transit Administration Metro Su, Baltimore, US): catalog bbox does NOT contain city bbox centre",
+  "timezone": "America/New_York"
+ },
+ "tokyo": {
+  "feeds": [
+   {
+    "name": "Tokyo Metropolitan Bureau of Transportation - Toei Train",
+    "url": "https://api-public.odpt.org/api/v4/files/Toei/data/Toei-Train-GTFS.zip",
+    "file": "mdb-3176.zip",
+    "license": "https://creativecommons.org/licenses/by/4.0/"
+   }
+  ],
+  "matched_by": "Mobility Database mdb-3176 (Tokyo Metropolitan Bureau of Transportat, Arakawa, JP): catalog bbox contains city bbox centre",
+  "timezone": "Asia/Tokyo"
+ },
+ "edmonton": {
+  "feeds": [
+   {
+    "name": "Edmonton Transit System",
+    "url": "https://gtfs.edmonton.ca/TMGTFSRealTimeWebService/GTFS/GTFS.zip",
+    "file": "mdb-714.zip",
+    "license": "https://data.strathcona.ca/Transportation/Transit-Bus-Schedule-GTFS-Data-Feed-Zip-File/2ek5-rxs5/data?no_mobile=true"
+   }
+  ],
+  "matched_by": "Mobility Database mdb-714 (Edmonton Transit System, Edmonton, CA): catalog bbox contains city bbox centre",
+  "timezone": "America/Edmonton"
+ },
+ "san-jose": {
+  "feeds": [
+   {
+    "name": "Santa Clara Valley Transportation Authority (VTA)",
+    "url": "https://gtfs.vta.org/gtfs_vta.zip",
+    "file": "mdb-57.zip"
+   }
+  ],
+  "matched_by": "Mobility Database mdb-57 (Santa Clara Valley Transportation Author, Campbell, US): catalog bbox contains city bbox centre",
+  "timezone": "America/Los_Angeles"
+ },
+ "miami": {
+  "feeds": [
+   {
+    "name": "Miami-Dade Transit",
+    "url": "http://www.miamidade.gov/transit/googletransit/current/google_transit.zip",
+    "file": "mdb-331.zip"
+   }
+  ],
+  "matched_by": "Mobility Database mdb-331 (Miami-Dade Transit, Miami-Dade County, US): catalog bbox contains city bbox centre",
+  "timezone": "America/New_York"
+ }
+}

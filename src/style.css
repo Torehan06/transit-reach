@@ -1571,8 +1571,8 @@ button.reach-chip {
   font-weight: 800;
 }
 
-body.scenario-active .inspect-card,
-body.circle-active .inspect-card {
+body.scenario-active .map-cards,
+body.circle-active .map-cards {
   display: none;
 }
 
@@ -1898,4 +1898,65 @@ body.area-urban .mobile-kpis {
 
 .legend-item.hidden {
   display: none;
+}
+
+/* Fixed-network analysis controls */
+.analysis-panel { line-height: 1.5; }
+.analysis-panel p { margin: 9px 0; }
+.analysis-panel button[data-action] { min-height: 36px; padding: 5px 7px; border-radius: 5px; }
+.analysis-panel button[data-action]:focus-visible { outline: 2px solid #a78bfa; outline-offset: 2px; }
+.analysis-panel button[aria-pressed="true"] { background: rgba(139, 92, 246, .2); }
+.analysis-districts { margin: 6px 0; padding-left: 24px; }
+.analysis-districts li { padding: 0; }
+.analysis-districts button { text-align: left; }
+.analysis-share { display: grid; gap: 4px; margin-top: 8px; }
+.analysis-share input { width: 100%; padding: 7px; color: inherit; background: transparent; border: 1px solid #64748b; border-radius: 5px; }
+.analysis-share span { font-size: 12px; }
+@media (pointer: coarse) { .analysis-panel button[data-action] { min-height: 44px; } }
+.analysis-done-floating { position: fixed; z-index: 30; right: 20px; top: 80px; padding: 11px 16px; background: #6d28d9; border: 1px solid #c4b5fd; color: white; border-radius: 8px; font-weight: 700; cursor: pointer; }
+.analysis-station-result:not(:empty) { border-top: 1px solid rgba(148, 163, 184, .3); margin-top: 8px; padding-top: 8px; font-size: 12px; line-height: 1.4; }
+
+/* Cards on the map: inspect + station catchment stack instead of overlapping. */
+.map-cards { position: fixed; top: 16px; right: 58px; width: 280px; z-index: 25; display: flex; flex-direction: column; gap: 8px; pointer-events: none; max-height: calc(100dvh - 32px); overflow-y: auto; }
+.map-cards > .inspect-card { position: static; width: auto; pointer-events: auto; }
+.map-cards > .inspect-card.hidden { display: none; }
+.station-card .station-name { margin-bottom: 4px; }
+.station-stats { margin: 4px 0; font-size: 0.78rem; }
+.station-stats dt { color: var(--text-muted); margin-top: 6px; }
+.station-stats dd { margin: 0; }
+.map-cards .close-btn { min-width: 40px; min-height: 40px; }
+
+/* Analysis panel blocks */
+.analysis-panel { overflow-wrap: anywhere; }
+.analysis-block { border-top: 1px solid var(--border); padding-top: 8px; margin-top: 10px; }
+.analysis-block h4 { margin: 0 0 4px; font-size: 0.82rem; }
+.analysis-avail { margin: 6px 0 0; padding-left: 16px; font-size: 0.74rem; color: var(--text-muted); }
+.analysis-badge { display: inline-block; margin: 2px 0; padding: 1px 8px; font-size: 0.7rem; font-weight: 700; border: 1px solid #a78bfa; border-radius: 999px; color: #c4b5fd; }
+.analysis-unavailable { padding: 6px 8px; border: 1px dashed var(--border-strong); border-radius: 6px; }
+.analysis-actions { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.analysis-actions .text-btn .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: middle; }
+.analysis-table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 0.74rem; margin: 6px 0; font-variant-numeric: tabular-nums; }
+.analysis-table th, .analysis-table td { padding: 4px 4px; border-top: 1px solid var(--border); text-align: left; vertical-align: top; }
+.analysis-table thead th { border-top: none; color: var(--text-muted); font-weight: 600; }
+.analysis-table tbody th { font-weight: 500; color: var(--text-muted); }
+.analysis-table caption { text-align: left; font-weight: 700; padding: 4px 0; }
+.analysis-seg { display: flex; gap: 0; margin: 6px 0; border: 1px solid var(--border-strong); border-radius: 8px; overflow: hidden; }
+.analysis-seg button { flex: 1; border-radius: 0 !important; }
+.analysis-seg button[aria-pressed="true"] { background: #6d28d9 !important; color: #fff; font-weight: 700; }
+.analysis-districts button[aria-pressed="true"] { background: rgba(139, 92, 246, .28); box-shadow: inset 3px 0 0 #a78bfa; }
+.analysis-districts button { display: block; width: 100%; text-align: left; }
+.analysis-districts .d-num { display: block; font-size: 0.7rem; color: var(--text-muted); }
+.analysis-recon { font-size: 0.72rem; line-height: 1.4; }
+.analysis-field, .analysis-check { display: flex; align-items: center; gap: 8px; margin: 6px 0; font-size: 0.76rem; min-height: 40px; }
+.analysis-field select { flex: 1; min-height: 40px; }
+.analysis-check input { width: 20px; height: 20px; }
+
+@media (max-width: 767px) {
+  .map-cards { top: 60px; left: 10px; right: 52px; width: auto; max-height: calc(100dvh - var(--sheet-h, 150px) - 80px); }
+  .analysis-panel button[data-action], .gap-actions .text-btn, .analysis-panel select { min-height: 40px; }
+  .gap-actions { flex-wrap: wrap; gap: 6px 12px; }
+  .gap-actions .text-btn { padding: 0 10px; }
+  .analysis-panel input, .analysis-panel select { max-width: 100%; }
+  /* Float "Done drawing" above the sheet and its handle, centred, instead of on top of them. */
+  .analysis-done-floating { top: auto; right: auto; left: 50%; transform: translateX(-50%); bottom: calc(var(--sheet-h, 150px) + 72px); min-height: 44px; }
 }

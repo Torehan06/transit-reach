@@ -151,7 +151,8 @@ export function renderBarriers(
   container: HTMLElement,
   res: BarrierResult,
   unit: DistanceUnit,
-  onShow: (c: BarrierCluster) => void
+  onShow: (c: BarrierCluster) => void,
+  onShortcut?: (c: BarrierCluster) => void
 ): void {
   if (!res.nearPeople) {
     container.innerHTML = `<p class="gaps-empty">No population within ${formatShortDistance(NEAR_M, unit)} of a station in view.</p>`;
@@ -169,12 +170,13 @@ export function renderBarriers(
         <div class="gap-text"><b>≈${formatCompactPop(c.people)} people</b> near <span class="mode-dot" style="background:${
           MODE_BY_CODE[c.station.mode].color
         }"></span>${escapeHtml(c.station.name)}<br><span>${formatShortDistance(c.straightM, unit)} away, ${c.walkM >= 3300 ? `over ${formatShortDistance(3200, unit)}` : formatShortDistance(c.walkM, unit)} on foot</span></div>
-        <div class="gap-actions"><button type="button" class="text-btn" data-bshow="${i}">Show</button></div>
+        <div class="gap-actions"><button type="button" class="text-btn" data-bshow="${i}">Show</button>${onShortcut ? `<button type="button" class="text-btn" data-bshortcut="${i}" title="Use this spot as the first endpoint, then tap the second on the map" aria-label="Test a walking shortcut from ${escapeHtml(c.station.name)} barrier">Test a shortcut</button>` : ''}</div>
       </div>`
     )
     .join('');
   container.innerHTML =
     head + rows + `<p class="gaps-note">From population dots in view (1 dot = ${res.peoplePerDot} people), using real street walking distances.</p>`;
+  container.querySelectorAll<HTMLButtonElement>('[data-bshortcut]').forEach((b) => b.addEventListener('click', () => onShortcut?.(res.clusters[Number(b.dataset.bshortcut)])));
   container.querySelectorAll<HTMLButtonElement>('[data-bshow]').forEach((b) =>
     b.addEventListener('click', () => onShow(res.clusters[Number(b.dataset.bshow)]))
   );

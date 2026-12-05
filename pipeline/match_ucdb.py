@@ -10,7 +10,8 @@ ROOT = Path(__file__).resolve().parents[1]
 gpkg = ROOT / 'cache/ucdb/GHS_UCDB_GLOBE_R2024A.gpkg'
 cities = json.load(open(ROOT / 'cities.json'))
 summary = json.load(open(ROOT / 'public/data/summary.json'))['cities']
-extra = {c['id']: c['_center'] for c in json.load(open(ROOT / 'cache/probe_cities5.json'))}
+PROBES = [ROOT / 'cache/probe_cities5.json', ROOT / 'cache/probe_cities6.json']
+extra = {c['id']: c['_center'] for f in PROBES if f.exists() for c in json.load(open(f))}
 to_moll = pyproj.Transformer.from_crs('EPSG:4326', 'ESRI:54009', always_xy=True)
 to_wgs = pyproj.Transformer.from_crs('ESRI:54009', 'EPSG:4326', always_xy=True)
 con = sqlite3.connect(gpkg)
@@ -39,13 +40,15 @@ ALIAS = {'kocaeli': 'kocaeli|izmit', 'washington-dc': 'washington', 'new-york': 
          'riyadh': 'riyadh', 'sanliurfa': 'urfa', 'diyarbakir': 'diyarbakir', 'fort-lauderdale': 'miami|fort lauderdale',
          'kawasaki': 'tokyo', 'yokohama': 'tokyo', 'kobe': 'osaka|kobe', 'shenzhen': 'shenzhen',
          'addis-ababa': 'addis', 'quito': 'quito', 'panama-city': 'panama', 'santo-domingo': 'santo domingo',
-         'zurich': 'zurich', 'dusseldorf': 'dusseldorf', 'cape-town': 'cape town', 'ankara': 'ankara',
+         'zurich': 'zurich', 'xian': 'xi an|xian', 'the-hague': 'hague|s gravenhage|den haag', 'gothenburg': 'goteborg|gothenburg', 'seville': 'sevilla|seville', 'nuremberg': 'nurnberg|nuremberg', 'hanover': 'hannover|hanover', 'geneva': 'geneve|geneva', 'kitchener-waterloo': 'kitchener|waterloo', 'quebec-city': 'quebec', 'guatemala-city': 'guatemala', 'havana': 'havana|habana', 'marrakesh': 'marrakech|marrakesh', 'durban': 'durban|ethekwini', 'wroclaw': 'wroclaw', 'gdansk': 'gdansk', 'st-louis': 'louis', 'honolulu': 'honolulu', 'kolkata': 'kolkata|calcutta', 'yangon': 'yangon|rangoon', 'dusseldorf': 'dusseldorf', 'cape-town': 'cape town', 'ankara': 'ankara',
          'ottawa': 'ottawa', 'tekirdag': 'tekirdag|corlu|suleymanpasa', 'yozgat': 'yozgat'}
 DOWNTOWN = {'kyoto': (135.768, 35.011), 'cape-town': (18.424, -33.925), 'shenzhen': (114.057, 22.543)}
 out = {}
 ids = {c['id'] for c in cities}
 names = {c['id']: c['name'] for c in cities}
-names.update({c['id']: c['name'] for c in json.load(open(ROOT / 'cache/probe_cities5.json'))})
+for f in PROBES:
+    if f.exists():
+        names.update({c['id']: c['name'] for c in json.load(open(f))})
 for c in cities + [{'id': k} for k in extra if k not in ids]:
     cid = c['id']
     ctr = summary.get(cid, {}).get('center') or extra.get(cid) or ([(c['bbox'][0]+c['bbox'][2])/2, (c['bbox'][1]+c['bbox'][3])/2] if c.get('bbox') else None)

@@ -67,7 +67,7 @@ export interface InspectResult {
 export class TransitMap {
   public readonly map: maplibregl.Map;
   private protocolRegistered = false;
-  private ready = false;
+  ready = false;
   private currentCity: CitySummary | null = null;
   private stationsById = new Map<number, StationRecord>();
   private stationsList: StationRecord[] = [];
@@ -802,12 +802,17 @@ export class TransitMap {
     const seen = new Set<string>();
     const feats = this.map.querySourceFeatures('city-tiles', { sourceLayer: 'dots' });
     for (const f of feats) {
-      if (f.geometry.type !== 'Point') continue;
-      const [lon, lat] = f.geometry.coordinates as [number, number];
-      const key = `${lon.toFixed(5)},${lat.toFixed(5)}`;
-      if (seen.has(key)) continue;
-      seen.add(key);
-      out.push({ lon, lat, props: (f.properties ?? {}) as Record<string, number> });
+      // Tiles store dots with identical properties as one MultiPoint (see pipeline/coalesce_tiles.py).
+      const g = f.geometry;
+      const pts = g.type === 'Point' ? [g.coordinates] : g.type === 'MultiPoint' ? g.coordinates : [];
+      const props = (f.properties ?? {}) as Record<string, number>;
+      for (const c of pts) {
+        const [lon, lat] = c as [number, number];
+        const key = `${lon.toFixed(5)},${lat.toFixed(5)}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        out.push({ lon, lat, props });
+      }
     }
     const tz = Math.max(8, Math.min(13, Math.floor(this.map.getZoom())));
     const peoplePerDot = tz < 11 ? 500 : tz === 11 ? 250 : tz === 12 ? 125 : 25;

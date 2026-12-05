@@ -244,12 +244,22 @@
       </div>
 
       <!-- Floating Inspect Card -->
-      <div id="inspect-card" class="inspect-card hidden" role="status" aria-live="polite">
-        <div class="inspect-top">
-          <span class="inspect-title" id="inspect-dist">—</span>
-          <button id="inspect-close" class="close-btn" type="button" aria-label="Close inspection card">×</button>
+      <div id="map-cards" class="map-cards">
+        <div id="inspect-card" class="inspect-card hidden" role="status" aria-live="polite">
+          <div class="inspect-top">
+            <span class="inspect-title" id="inspect-dist">—</span>
+            <button id="inspect-close" class="close-btn" type="button" aria-label="Close inspection card">×</button>
+          </div>
+          <div id="inspect-body" class="inspect-body"></div>
         </div>
-        <div id="inspect-body" class="inspect-body"></div>
+        <!-- Station catchment (separate from the inspect card so neither hides the other) -->
+        <div id="station-card" class="inspect-card station-card hidden" role="region" aria-label="Station catchment analysis" aria-live="polite">
+          <div class="inspect-top">
+            <span class="inspect-title">Station catchment</span>
+            <button id="station-close" class="close-btn" type="button" aria-label="Close station catchment card">×</button>
+          </div>
+          <div id="station-body" class="inspect-body"></div>
+        </div>
       </div>
 
       <!-- Floating Legend & Attribution -->
@@ -314,6 +324,7 @@
               <div class="table-controls">
                 <div id="region-filters" class="region-pills"></div>
                 <div class="sort-controls">
+                  <button id="compare-export" class="mini-select" type="button">Export CSV</button>
                   <label for="compare-sort" class="sr-only">Sort cities by</label>
                   <select id="compare-sort" class="mini-select">
                     <option value="popPct">Sort: Population %</option>

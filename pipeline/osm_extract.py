@@ -285,7 +285,10 @@ def extract_boundary(pbf_path: Path, city: Dict[str, Any]) -> Tuple[BaseGeometry
             continue
         t = a.tags
         if t.get("boundary") != "administrative":
-            continue
+            # A relation named explicitly by id may be a historic one (e.g. Chongqing's Jiangbei and
+            # Yubei districts, retagged boundary=historic when Liangjiang New Area replaced them).
+            if not (target_rel_ids is not None and t.get("boundary") == "historic" and a.orig_id() in target_rel_ids):
+                continue
 
         orig_id = a.orig_id()
         if target_rel_ids is not None:
@@ -362,6 +365,20 @@ def extract_boundary(pbf_path: Path, city: Dict[str, Any]) -> Tuple[BaseGeometry
     return boundary_wgs84, boundary_utm, utm_crs
 
 
+_TODAY = __import__("datetime").date.today().isoformat()
+
+
+def _not_open_yet(tags: Dict[str, str]) -> bool:
+    """Planned / future features tagged as if open: lifecycle prefix `proposed=*`, or a start_date
+    after today (e.g. Toulouse metro Line C stops: railway=stop + proposed=station + start_date=2028)."""
+    if tags.get("proposed") or tags.get("state") == "proposed" or tags.get("planned"):
+        return True
+    sd = (tags.get("start_date") or "").strip()
+    if len(sd) >= 4 and sd[:4].isdigit():
+        return sd[: len(_TODAY)] > _TODAY[: len(sd)] if len(sd) < len(_TODAY) else sd > _TODAY
+    return False
+
+
 def _classify_route_relation(
     tags: Dict[str, str],
     overrides: Dict[str, Any],
@@ -373,7 +390,7 @@ def _classify_route_relation(
         return None
     if tags.get("usage") in ("tourism", "freight", "industrial") or tags.get("service") == "tourism":
         return None
-    if tags.get("heritage") == "yes" or tags.get("state") == "proposed":
+    if tags.get("heritage") == "yes" or _not_open_yet(tags):
         return None
 
     exclude_routes = overrides.get("exclude_routes", [])
@@ -494,6 +511,8 @@ def _classify_element_tags(
                 matched_const_modes.add(target_mode)
         if matched_const_modes:
             return matched_const_modes, 3
+        return set(), 0
+    if _not_open_yet(tags):
         return set(), 0
 
     modes: Set[str] = set(rel_modes)

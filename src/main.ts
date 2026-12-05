@@ -2,6 +2,7 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import './style.css';
 
 import { CompareModal } from './compare';
+import { AnalysisUI } from './analysis-ui';
 import { cityLabel, fillCitySelect } from './regions';
 import { ReachChart } from './reach';
 import { DETOUR_FACTOR, Scenario, decodeSketch } from './scenario';
@@ -41,6 +42,7 @@ let transitMap: TransitMap;
 let compareModal: CompareModal;
 let reachChart: ReachChart;
 let scenario: Scenario;
+let networkAnalysis: AnalysisUI;
 let circleTool: CircleTool;
 const stationCache = new Map<string, StationRecord[]>();
 let lastInspect: InspectResult | null = null;
@@ -180,6 +182,8 @@ function parseHashState(): void {
       state.distanceM = Math.round(d);
     }
   }
+  const rawModes = params.get('modes');
+  if (rawModes !== null && /^[mtcbfu]*$/.test(rawModes)) state.enabledModes = new Set([...rawModes] as ModeCode[]);
   const u = params.get('u');
   if (u === 'mi' || u === 'km') {
     state.unit = u;
@@ -190,6 +194,7 @@ function parseHashState(): void {
   pendingOverlays = cmp ? cmp.split('.').filter((id) => manifest.cities[id]).slice(0, 3) : [];
   const sk = params.get('sk');
   pendingSketch = sk ? decodeSketch(sk) : null;
+  networkAnalysis?.restore(params.get('analysis'));
   const cp = params.get('c');
   pendingCircle = cp ? CircleTool.parse(cp) : null;
 }
@@ -206,11 +211,14 @@ function syncHashState(): void {
   params.set('city', state.cityId);
   params.set('d', String(state.distanceM));
   params.set('u', state.unit);
+  params.set('modes', [...state.enabledModes].sort().join(''));
   if (reachChart?.overlays.length) params.set('cmp', reachChart.overlays.join('.'));
   if (state.area === 'urban') params.set('a', 'u');
   if (streetMode === 'reach') params.set('s', 'r');
   const sk = scenario?.shareParam();
   if (sk) params.set('sk', sk);
+  const analysis = networkAnalysis?.shareParam();
+  if (analysis) params.set('analysis', analysis);
   const cp = circleTool?.shareParam();
   if (cp) params.set('c', cp);
   history.replaceState(null, '', `#${params.toString()}`);
@@ -409,6 +417,7 @@ function resetBarriers(): void {
 }
 
 function updateAnalysis(): void {
+  void networkAnalysis?.update(state);
   const modesKey = [...state.enabledModes].sort().join('');
   if (barriersModesKey && barriersModesKey !== modesKey) resetBarriers();
   const city = statsCity();
@@ -503,6 +512,7 @@ async function selectCity(cityId: string): Promise<void> {
       state.showDots,
       state.showStations
     );
+    if (state.cityId === cityId) networkAnalysis?.refresh();
   } catch (err) {
     console.error('Error loading city:', err);
   } finally {
@@ -649,6 +659,8 @@ async function bootstrap(): Promise<void> {
 
   transitMap = new TransitMap(document.getElementById('map')!, {
     onReady: () => {
+      // Dev-only hook for browser smoke tests; stripped from production builds.
+      if (import.meta.env.DEV) (window as unknown as { __transitMap: TransitMap }).__transitMap = transitMap;
       updateLegendZoom(transitMap.map.getZoom());
       if (pendingStreetMode === 'reach') setStreetMode('reach');
       selectCity(state.cityId);
@@ -668,9 +680,16 @@ async function bootstrap(): Promise<void> {
     onInspect: (res) => renderInspectCard(res),
   });
 
+  networkAnalysis = new AnalysisUI(transitMap, state, () => syncHashState(), () => {
+    if (scenario?.isActive()) scenario.stop();
+    if (circleTool?.isActive()) circleTool.stop();
+    sheet.snapTo('peek');
+  }, () => sheet.snapTo('peek'), () => (state.area === 'city' ? currentCity().ghsl_pop : null));
+
   circleTool = new CircleTool(
     transitMap,
     (active) => {
+      if (active) networkAnalysis?.stopDrawing();
       document.body.classList.toggle('circle-active', active);
       if (active) {
         if (scenario.isActive()) scenario.stop();
@@ -682,6 +701,7 @@ async function bootstrap(): Promise<void> {
   );
 
   scenario = new Scenario(transitMap, (active) => {
+    if (active) networkAnalysis?.stopDrawing();
     document.body.classList.toggle('scenario-active', active);
     if (active && circleTool.isActive()) circleTool.stop();
     if (active) sheet.snapTo('peek');
@@ -693,7 +713,8 @@ async function bootstrap(): Promise<void> {
     drawBarriers(transitMap, res.points);
     barriersModesKey = [...state.enabledModes].sort().join('');
     renderBarriers(document.getElementById('barriers-list')!, res, state.unit, (c) =>
-      transitMap.map.flyTo({ center: [c.lon, c.lat], zoom: Math.max(transitMap.map.getZoom(), 14) })
+      transitMap.map.flyTo({ center: [c.lon, c.lat], zoom: Math.max(transitMap.map.getZoom(), 14) }),
+      (c) => networkAnalysis.shortcutFrom([c.lon, c.lat])
     );
     sheet.snapTo(sheet.current, false);
   });

@@ -32,6 +32,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from osm_extract import extract_city_osm
 from population import BUCKET_STEP_M, MAX_BUCKET_M, process_population
 from routing import MODES, compute_walking_distances
+from coalesce_tiles import coalesce_pmtiles
 from tiles import build_pmtiles, write_boundary_geojsonseq, write_streets_geojsonseq
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
@@ -207,6 +208,7 @@ def build_one_city(city: Dict[str, Any]) -> Dict[str, Any]:
 
         pmtiles_path = TILES_DIR / f"{cid}.pmtiles"
         size_bytes = build_pmtiles(boundary_path, streets_path, dots_path, pmtiles_path)
+        _, size_bytes = coalesce_pmtiles(pmtiles_path)  # lossless: merge identical-tag features
         print(f"  [PMTiles] {pmtiles_path.name}: {size_bytes / (1024 * 1024):.2f} MB")
 
         # 5. Write compact stations JSON for click-to-inspect and map markers
@@ -261,9 +263,12 @@ def build_one_city(city: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def uc_primary(cid: str, ucdb: Dict[str, Any], by_id: Dict[str, Dict[str, Any]]) -> str:
-    """The city that carries the stats for a shared urban centre: the most populous one."""
+    """The city that carries the stats for a shared urban centre: the most populous one, unless the
+    city config names it with `uc_same_as`."""
+    if by_id[cid].get("uc_same_as"):  # explicit override (e.g. San Jose -> San Francisco)
+        return by_id[cid]["uc_same_as"]
     uid = ucdb[cid]["uc_id"]
-    sharers = [k for k, v in ucdb.items() if v and v["uc_id"] == uid and k in by_id]
+    sharers = [k for k, v in ucdb.items() if v and v["uc_id"] == uid and k in by_id and not by_id[k].get("uc_same_as")]
     return max(sharers, key=lambda k: (by_id[k]["official_pop"], k))
 
 

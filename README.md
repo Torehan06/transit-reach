@@ -284,3 +284,51 @@ Population comes from GHSL GHS-POP R2023A (2025 epoch) inside each boundary. Whe
 - **Non-residential buildings**: Pesaresi M., Politis P. (2023): *GHS-BUILT-S R2023A - GHS built-up surface grid, derived from Sentinel2 composite and Landsat, multitemporal (1975-2030)*, NRES component, 2025 epoch. European Commission, Joint Research Centre (JRC). Licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 - **Urban centres**: European Commission, Joint Research Centre (JRC): *GHS-UCDB R2024A - GHS Urban Centre Database 2025*, V1.2. Licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 - **Population grid**: Schiavina M., Freire S., Carioli A., MacManus K. (2023): *GHS-POP R2023A - GHS population grid multitemporal (1975-2030)*. European Commission, Joint Research Centre (JRC). DOI: [10.2905/2FF68A52-5B5B-4A22-8F40-C41DA8332CFE](https://doi.org/10.2905/2FF68A52-5B5B-4A22-8F40-C41DA8332CFE). Licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- **Dutch district boundaries**: [CBS Wijken en Buurten 2025](https://api.pdok.nl/cbs/wijken-en-buurten-2025/ogc/v1/collections/wijken), distributed by PDOK; clipped to each OSM city boundary. Differences between the two boundary sources can leave cells unassigned.
+
+### Optional interactive analysis data
+
+Analysis bundles are separate from the standard city map and use the fixed city-limit region. They contain the same GHSL population cells, street graph weights and station connectors used by the offline baseline. The versioned `public/data/analysis/manifest.json` lists available cities; each listed bundle is a gzip-compressed `<city-id>.json.gz`. A city absent from the manifest has no interactive analysis data. Each bundle separately records whether district breakdowns are available, their source, and the fraction of estimated residents assigned to a district. An unassigned remainder retains all other residents.
+
+Build a city after building its map and stations from the **same** OSM extract:
+
+```sh
+.venv/bin/python pipeline/build_city.py ankara --no-uc
+.venv/bin/python pipeline/build_analysis.py ankara
+# Or retry a batch without overwriting completed bundles:
+.venv/bin/python pipeline/build_analysis.py --all --skip-existing --continue-on-error
+```
+
+The analysis builder checks station rows against the existing city stations file and records its SHA-256 hash; if OSM data has changed, it fails rather than mixing station IDs across builds. Retain the matching station file, summary and map tiles alongside each bundle. Build into a separate working copy when refreshing existing assets, and validate before replacing them. For a single-city summary entry saved as JSON, run:
+
+```sh
+.venv/bin/python pipeline/validate_analysis.py public/data/analysis/ankara.json.gz path/to/ankara-summary-entry.json
+```
+
+The validator replays all available mode combinations against the published population curves. It checks population-cell totals and district indices. Dutch district boundaries are fetched from the CBS PDOK 2025 Wijken endpoint and cached under `cache/districts/`; the build verifies the municipality, year and response completeness. Other configured city limits made from multiple named OSM districts use those administrative polygons. Where no district source is available, the bundle marks the district feature unavailable instead of inventing subdivisions. Existing maps do not automatically acquire bundles when the pipeline changes.
+
+### Rebuilding frequent-service schedules
+
+Schedule files are conservative snapshots, not live service. The GTFS builder keeps routes and directions separate, checks the largest gap including the window edges, includes calendar exceptions and previous-day trips after midnight, and excludes non-pickup calls, trips without direction IDs, and frequency entries without `exact_times=1`. Stations match only with the same mode, normalized stop name, and coordinates within 150 m; ambiguous matches are omitted. Ordinary bus routes are not assumed to be BRT. Generic GTFS rail (type 2) is counted as commuter rail only for identifiable local labels: Sprinter, Stoptrein, and numbered S, RS or RB routes; unknown and intercity rail are omitted. Extended suburban rail type 109 is accepted. Each output records a SHA-256 fingerprint of its station file and is written atomically.
+
+For the Dutch snapshot, download the [OVapi national feed](https://gtfs.ovapi.nl/nl/gtfs-nl.zip) to `cache/gtfs/ovapi-nl.zip`, then run, for example:
+
+```sh
+python pipeline/build_schedules.py cache/gtfs/ovapi-nl.zip --city amsterdam \
+  --dates 2026-11-30,2026-12-01,2026-12-02,2026-12-03,2026-12-04 \
+  --name 'OVapi NL GTFS' --url https://gtfs.ovapi.nl/nl/gtfs-nl.zip
+```
+
+Repeat with another city ID and its station file. Both builders accept `--station-file` and `--output` to stage assets against a rebuilt station list before installing it. The checked snapshot uses feed version `9722`, valid 2026-11-26 through 2027-12-11, SHA-256 `a855dacd886f32999e2987c6075dcea1ffa4624dc8fcde106cea38beaf4a216c`, for 08:00–09:00 Europe/Amsterdam on the five dates shown. The feed URL changes over time; retain the original zip to reproduce the snapshot.
+
+For Ankara, install `pdfplumber` from `pipeline/requirements.txt` and download the operator's two linked PDFs from the [Başkentray timetable page](https://www.tcddtasimacilik.gov.tr/baskentray/tr/gunluk-tren-saatleri): [Sincan–Kayaş](https://adminapi.tcddtasimacilik.gov.tr/files/public/de1c8187-5dd7-4afa-8e7b-4a8a4263d689-S%C4%B0NCAN-KAYA%C5%9E%202025.pdf) and [Kayaş–Sincan](https://adminapi.tcddtasimacilik.gov.tr/files/public/d998ed15-2ca6-48a5-9b1d-47a83803d66c-KAYA%C5%9E-S%C4%B0NCAN%202025.pdf). Then run:
+
+```sh
+python pipeline/build_baskentray_schedules.py cache/gtfs/tcdd-sincan-kayas-2025.pdf \
+  cache/gtfs/tcdd-kayas-sincan-2025.pdf \
+  --dates 2026-11-30,2026-12-01,2026-12-02,2026-12-03,2026-12-04
+```
+
+The operator states its timetable is effective from 15 December 2024 and describes weekday peak service. This is a representative weekday 08:00–09:00 Europe/Istanbul snapshot for Başkentray commuter rail only; the source does not provide a dated holiday or exception calendar, so the listed dates are not verified individual service days. Ankara's other modes and unmatched stations remain unknown. PDF checksums are recorded in the output. Rebuild schedules whenever station files change; stale fingerprints prevent their use.
+
+For the November 2026 local rebuild, the retained Ankara slice has SHA-256 `09bcea70361c46747a785993272c1f4a533b45b34c430f6512c27facfda7187b`. Its source was Geofabrik's Turkey latest extract; the corresponding [2026-11-24 dated extract](https://download.geofabrik.de/europe/turkey/turkey-261124.osm.pbf) has publisher MD5 `f0ad1924d1d4e3535facb1341e633ed4`. The downloaded national file was removed before its checksum was measured, so that publisher checksum was not independently compared with it. The Dutch provincial sources were Geofabrik's [Utrecht 2026-11-24](https://download.geofabrik.de/europe/netherlands/utrecht/utrecht-261124.osm.pbf) and [Zuid-Holland 2026-11-24](https://download.geofabrik.de/europe/netherlands/zuid-holland/zuid-holland-261124.osm.pbf) extracts; their retained city-slice SHA-256 hashes are Utrecht `1abade301728f427bee8612bac20a4153211f28307fa5d5089cf6d396efb5a50`, Delft `b926f339ebee9757838df54da185650b0de568e5046f97ef06d70396a1136a18`, The Hague `7a711dd7897da3953e37d59f5565cbe37ce8a13810e1371034cd6f7be14958a6`, and Rotterdam `7f991b1720ee87aa8a33729cab4d7594d15cdac084bfa01d4c19762f8aeddcd9`.
