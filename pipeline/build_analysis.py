@@ -5,11 +5,16 @@
     .venv/bin/python pipeline/build_analysis.py --all --skip-existing --continue-on-error
     .venv/bin/python pipeline/build_analysis.py --convert-v1 delft          # v1 .json.gz -> v2 .bin.gz, no OSM
     .venv/bin/python pipeline/build_analysis.py --rebuild-on-mismatch --cleanup some-city
+    .venv/bin/python pipeline/build_analysis.py --all --refresh-tiles --skip-existing --rebuild-on-mismatch --cleanup
 
 Output is the compact v2 bundle public/data/analysis/<id>.bin.gz (layout: see analysis_codec.py) plus
 manifest.json. Existing map station identities must match the freshly extracted source exactly; on a
 mismatch the build stops, unless --rebuild-on-mismatch re-runs build_city's full build (with the UC
 pass) for the city first, so map, stations and analysis share one OSM vintage.
+
+--refresh-tiles re-runs that full map build for every city whose PMTiles archive predates the current
+TILE_MAXZOOM (older archives stop at z13); with --skip-existing the analysis bundle is then rebuilt only
+when the refreshed stations no longer match the bundle's station fingerprint.
 """
 from __future__ import annotations
 
@@ -36,6 +41,7 @@ from shapely import make_valid
 from analysis_codec import contract_graph, encode_v2, simplify_geometry, write_v2
 from build_city import CACHE_DIR, PUBLIC_DATA, load_cities_config
 from osm_extract import ensure_city_pbf, extract_city_osm, _fold_name
+from tiles_config import TILE_MAXZOOM
 from population import MOLLWEIDE_CRS, process_population
 from routing import compute_walking_distances, station_connectors
 
@@ -276,6 +282,35 @@ def rebuild_map(city):
     build_city.save_summary(summary, [c['id'] for c in cities])
 
 
+def tiles_stale(cid) -> bool:
+    """True when the city's PMTiles archive is missing or was built for another max zoom."""
+    from pmtiles.reader import MmapSource, Reader
+    path = PUBLIC_DATA / 'tiles' / f'{cid}.pmtiles'
+    if not path.exists():
+        return True
+    with open(path, 'rb') as f:
+        return Reader(MmapSource(f)).header()['max_zoom'] != TILE_MAXZOOM
+
+
+def bundle_fingerprint(cid):
+    """stationFingerprint from an existing v2 bundle header (None if absent or not v2)."""
+    path = OUT / f'{cid}.bin.gz'
+    if not path.exists():
+        return None
+    import struct
+    with gzip.open(path, 'rb') as f:
+        head = f.read(8)
+        if head[:4] != b'TRA2':
+            return None
+        (hlen,) = struct.unpack('<I', head[4:8])
+        return json.loads(f.read(hlen).decode('utf-8')).get('stationFingerprint')
+
+
+def station_fingerprint(cid):
+    path = PUBLIC_DATA / 'stations' / f'{cid}.json'
+    return hashlib.sha256(path.read_bytes()).hexdigest() if path.exists() else None
+
+
 def build(city, rebuild_on_mismatch=False):
     cid = city['id']
     osm = extract_city_osm(city, CACHE_DIR)
@@ -454,6 +489,8 @@ def main():
     parser.add_argument('--rebuild-on-mismatch', action='store_true', help='if stations differ from published data, run build_city for the city first')
     parser.add_argument('--cleanup', action='store_true', help='delete cached pbf slices after each city')
     parser.add_argument('--manifest-only', action='store_true')
+    parser.add_argument('--refresh-tiles', action='store_true',
+                        help=f'first re-run the full map build for cities whose PMTiles max zoom is not {TILE_MAXZOOM}')
     args = parser.parse_args()
     if args.manifest_only:
         write_manifest()
@@ -471,10 +508,18 @@ def main():
     failed = []
     for idx, city in enumerate(targets):
         cid = city['id']
-        if args.skip_existing and not args.convert_v1 and ((OUT / f'{cid}.bin.gz').exists() or (OUT / f'{cid}.json.gz').exists()):
+        has_bundle = (OUT / f'{cid}.bin.gz').exists() or (OUT / f'{cid}.json.gz').exists()
+        refresh = args.refresh_tiles and not args.convert_v1 and tiles_stale(cid)
+        if args.skip_existing and not args.convert_v1 and has_bundle and not refresh:
             print(f'Skipping {cid}')
             continue
         try:
+            if refresh:
+                print(f'  [tiles] {cid}: archive max zoom is not {TILE_MAXZOOM}; rebuilding map assets')
+                rebuild_map(city)
+                if args.skip_existing and has_bundle and bundle_fingerprint(cid) == station_fingerprint(cid):
+                    print(f'  [analysis] {cid}: stations unchanged; keeping the existing bundle')
+                    continue
             if args.convert_v1:
                 convert_v1(cid, args.backup_dir)
             else:

@@ -1,4 +1,4 @@
-import maplibregl, { ExpressionSpecification, GeoJSONSource, MapLayerMouseEvent, MapMouseEvent } from 'maplibre-gl';
+import maplibregl, { ExpressionSpecification, FilterSpecification, GeoJSONSource, MapLayerMouseEvent, MapMouseEvent } from 'maplibre-gl';
 import { Protocol } from 'pmtiles';
 import { CitySummary, MODES, MODE_BY_CODE, ModeCode, StationRecord } from './types';
 import { traceWalk } from './route';
@@ -30,6 +30,8 @@ export const WALK_RAMP: [number, string][] = [
 ];
 const FAR_DIST = 999999;
 const MIN_TILE_ZOOM = 8; // city PMTiles have no tiles below this
+// Dots flagged t=1 are the 25-people-per-dot tier stored in z12 tiles of z12-max archives; show them from zoom 13.
+const DOTS_TIER_FILTER: FilterSpecification = ['any', ['!', ['has', 't']], ['>=', ['zoom'], 13]];
 
 export interface InspectModeHit {
   mode: ModeCode;
@@ -355,8 +357,7 @@ export class TransitMap {
     this.map.addSource('city-tiles', {
       type: 'vector',
       url: `pmtiles://${pmtilesUrl}`,
-      minzoom: 8,
-      maxzoom: 13,
+      // min/max zoom come from the archive header: newer archives stop at z12, older ones at z13.
     });
 
     const beforeLayer = 'stations-layer';
@@ -415,6 +416,7 @@ export class TransitMap {
         type: 'circle',
         source: 'city-tiles',
         'source-layer': 'dots',
+        filter: DOTS_TIER_FILTER,
         layout: {
           visibility: showDots ? 'visible' : 'none',
         },
@@ -800,7 +802,11 @@ export class TransitMap {
     const out: DotSample[] = [];
     if (!this.ready || !this.map.getSource('city-tiles')) return { dots: out, peoplePerDot: 0 };
     const seen = new Set<string>();
-    const feats = this.map.querySourceFeatures('city-tiles', { sourceLayer: 'dots' });
+    // z12-max archives carry the 25-people tier in their z12 tiles (t=1); count it only from zoom 13.
+    const feats = this.map.querySourceFeatures('city-tiles', {
+      sourceLayer: 'dots',
+      ...(this.map.getZoom() < 13 ? { filter: ['!', ['has', 't']] as FilterSpecification } : {}),
+    });
     for (const f of feats) {
       // Tiles store dots with identical properties as one MultiPoint (see pipeline/coalesce_tiles.py).
       const g = f.geometry;

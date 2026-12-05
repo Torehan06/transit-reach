@@ -22,6 +22,7 @@ from shapely.geometry.base import BaseGeometry
 from shapely.ops import transform as shapely_transform
 from shapely.prepared import prep
 
+from tiles_config import TILE_MAXZOOM
 from routing import MODES, RoutingResult
 
 GHSL_URL_TEMPLATE = (
@@ -289,6 +290,7 @@ def _write_tiered_dots(
       slot in (4, 8, 12, 16)       -> minzoom 11 (5/20 -> 100 people/dot at z 11-12)
       slot in (2, 6, 10, 14, 18)   -> minzoom 13 (10/20 -> 50 people/dot at z 13)
       odd slots                    -> minzoom 14 (20/20 -> 25 people/dot at z >= 14)
+    (Archives stop at TILE_MAXZOOM = 12, so dots tiered above it are stored at z12 with t=1.)
     """
     pop_indices = np.where(cell_pop > 0.0)[0]
     if len(pop_indices) == 0:
@@ -375,11 +377,16 @@ def _write_tiered_dots(
                     props[f"d{m}"] = dv
 
             mz = slot_minzoom[i % 20]
+            if mz > TILE_MAXZOOM:
+                # Archives stop at TILE_MAXZOOM and the map overzooms; these z13 dots live in the
+                # max-zoom tiles flagged t=1 and the client shows them only from zoom 13.
+                mz = TILE_MAXZOOM
+                props["t"] = 1
             lon_r = round(float(dot_lon[i]), 5)
             lat_r = round(float(dot_lat[i]), 5)
             feat = {
                 "type": "Feature",
-                "tippecanoe": {"layer": "dots", "minzoom": mz, "maxzoom": 13},
+                "tippecanoe": {"layer": "dots", "minzoom": mz, "maxzoom": TILE_MAXZOOM},
                 "geometry": {"type": "Point", "coordinates": [lon_r, lat_r]},
                 "properties": props,
             }

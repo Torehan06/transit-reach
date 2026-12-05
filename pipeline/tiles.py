@@ -14,6 +14,7 @@ from shapely.geometry.base import BaseGeometry
 from shapely.prepared import prep
 
 from routing import MODES, RoutingResult
+from tiles_config import TILE_MAXZOOM
 
 MAX_PMTILES_BYTES = 100 * 1024 * 1024  # 100 MB GitHub Pages / GitHub file limit
 SEGMENT_MAX_LEN_M = 110.0
@@ -77,7 +78,7 @@ def write_boundary_geojsonseq(boundary_wgs84: BaseGeometry, out_path: Path) -> N
     geom = boundary_wgs84.simplify(0.00005, preserve_topology=True)
     feat = {
         "type": "Feature",
-        "tippecanoe": {"layer": "boundary", "minzoom": 8, "maxzoom": 13},
+        "tippecanoe": {"layer": "boundary", "minzoom": 8, "maxzoom": TILE_MAXZOOM},
         "geometry": mapping(geom),
         "properties": {"kind": "boundary"},
     }
@@ -196,7 +197,7 @@ def write_streets_geojsonseq(
         minzoom = _street_minzoom(highway)
         feat = {
             "type": "Feature",
-            "tippecanoe": {"layer": "streets", "minzoom": minzoom, "maxzoom": 13},
+            "tippecanoe": {"layer": "streets", "minzoom": min(minzoom, TILE_MAXZOOM), "maxzoom": TILE_MAXZOOM},
             "geometry": {"type": "LineString", "coordinates": coords},
             "properties": props,
         }
@@ -272,7 +273,7 @@ def write_streets_geojsonseq(
                         ]
                         feat = {
                             "type": "Feature",
-                            "tippecanoe": {"layer": "streets", "minzoom": minzoom, "maxzoom": 13},
+                            "tippecanoe": {"layer": "streets", "minzoom": min(minzoom, TILE_MAXZOOM), "maxzoom": TILE_MAXZOOM},
                             "geometry": {"type": "LineString", "coordinates": coords},
                             "properties": props,
                         }
@@ -323,19 +324,20 @@ def build_pmtiles(
     """Package boundary, streets, and tiered dots into one fast PMTiles archive.
 
     Builds each layer with tailored tippecanoe settings and merges via tile-join:
-      - streets: capped tile bytes with --drop-smallest-as-needed at low/mid zooms
-                 so initial load and zoom-out tiles stay small & snappy
+      - streets: z8..z11 capped with --drop-smallest-as-needed so zoom-out tiles stay small;
+                 z12 (the max zoom) keeps every segment at 8192 extent and is overzoomed beyond
       - dots:    -r1 --no-feature-limit --no-tile-size-limit so exact zoom-tiered
-                 people-per-dot ratios are never randomly dropped
-      - boundary: lightweight polygon outline across z8..z13
+                 people-per-dot ratios are never randomly dropped (z13 tier flagged t=1)
+      - boundary: lightweight polygon outline across z8..z12
     """
     output_pmtiles.parent.mkdir(parents=True, exist_ok=True)
     work_dir = boundary_path.parent
     boundary_pm = work_dir / "boundary.pmtiles"
     streets_pm = work_dir / "streets.pmtiles"
+    streets_lo_pm = work_dir / "streets_lo.pmtiles"
     dots_pm = work_dir / "dots.pmtiles"
     tmp_out = output_pmtiles.with_name(f"{output_pmtiles.stem}.tmp.pmtiles")
-    for p in (boundary_pm, streets_pm, dots_pm, tmp_out):
+    for p in (boundary_pm, streets_lo_pm, streets_pm, dots_pm, tmp_out):
         p.unlink(missing_ok=True)
 
     print(f"  Running tippecanoe (streets + dots + boundary) -> {output_pmtiles.name}...")
@@ -346,20 +348,21 @@ def build_pmtiles(
             "-o", str(boundary_pm),
             "--force",
             "-Z8",
-            "-z13",
+            f"-z{TILE_MAXZOOM}",
             "--no-tile-size-limit",
             str(boundary_path),
         ],
         "tippecanoe(boundary)",
     )
 
+    # Overview zooms: capped tile bytes, smallest features dropped as needed.
     _run_cmd(
         [
             "tippecanoe",
-            "-o", str(streets_pm),
+            "-o", str(streets_lo_pm),
             "--force",
             "-Z8",
-            "-z13",
+            f"-z{TILE_MAXZOOM - 1}",
             "--simplification=6",
             "--maximum-tile-bytes=150000",
             "--maximum-tile-features=40000",
@@ -367,7 +370,24 @@ def build_pmtiles(
             "--read-parallel",
             str(streets_path),
         ],
-        "tippecanoe(streets)",
+        "tippecanoe(streets overview)",
+    )
+    # Max zoom: every street segment, at 8192 extent (same ground precision as z13 at 4096).
+    _run_cmd(
+        [
+            "tippecanoe",
+            "-o", str(streets_pm),
+            "--force",
+            f"-Z{TILE_MAXZOOM}",
+            f"-z{TILE_MAXZOOM}",
+            f"-d{TILE_MAXZOOM + 1}",
+            "--simplification=6",
+            "--no-feature-limit",
+            "--no-tile-size-limit",
+            "--read-parallel",
+            str(streets_path),
+        ],
+        "tippecanoe(streets max zoom)",
     )
 
     _run_cmd(
@@ -376,7 +396,7 @@ def build_pmtiles(
             "-o", str(dots_pm),
             "--force",
             "-Z8",
-            "-z13",
+            f"-z{TILE_MAXZOOM}",
             "-r1",
             "--no-feature-limit",
             "--no-tile-size-limit",
@@ -393,6 +413,7 @@ def build_pmtiles(
             "-pk",
             "-o", str(tmp_out),
             str(boundary_pm),
+            str(streets_lo_pm),
             str(streets_pm),
             str(dots_pm),
         ],
