@@ -1,6 +1,6 @@
 # Transit Reach
 
-Interactive static web app showing how much of each city—and how many of its residents—are within walking distance of rail and rapid transit across **148 cities on 6 continents**.
+Interactive static web app showing how much of each city—and how many of its residents—are within walking distance of rail and rapid transit across **256 cities on 6 continents**.
 
 - **Street-network walking distance** (not straight-line circles) from 0 to 2 miles (0 to 3.22 km), with instant client-side slider updates and a `mi` / `km` toggle
 - **Two street modes** (simple toggle): *In reach* (the original teal-or-grey cut at the slider distance) or *Walk time*. **Streets coloured by walking time** to the nearest station (bright under 5 min, fading through 10/15/20, dark past 30), so an 850 m gap no longer looks like a 4 km desert. The slider sets the threshold for the stats; streets beyond it are dimmed so the grey population dots, not empty land, show who is unserved
@@ -56,14 +56,14 @@ python3.12 -m venv .venv
 # Build one or more cities
 .venv/bin/python pipeline/build_city.py ankara istanbul new-york
 
-# Build all 148 cities (cleaning up cached PBFs after each city)
+# Build all 256 cities (cleaning up cached PBFs after each city)
 .venv/bin/python pipeline/build_city.py --all --cleanup
 ```
 
 Adding a new city requires only one config entry in [`cities.json`](cities.json) and re-running `pipeline/build_city.py <city_id>`.
 
 ### Publishing a New Data Release
-Because generated `.pmtiles`, station JSONs, and `summary.json` total ~SIZE MB across all 148 cities, `public/data/` is gitignored and hosted as a single archive (`transit-reach-data.tar`) on a GitHub Release downloaded by [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) at build time.
+Because generated `.pmtiles`, station JSONs, and `summary.json` total ~880 MB across all 256 cities, `public/data/` is gitignored and hosted as a single archive (`transit-reach-data.tar`) on a GitHub Release downloaded by [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) at build time.
 
 To publish updated city data (for example, `data-v3`):
 ```bash
@@ -80,11 +80,13 @@ gh release create data-v3 /tmp/transit-reach-data.tar \
 rm -f /tmp/transit-reach-data.tar
 ```
 
+For routine updates, `cache/ship.sh` (local, gitignored) does the same against the rolling `data-v3` release: it checks free disk, tars `public/data` (excluding `*.tmp.pmtiles`), uploads with `gh release upload --clobber` (creating the release if missing), retitles it with the city count, and starts `deploy.yml` with `gh workflow run`. During long builds, ship at intervals rather than only at the end. GitHub Pages rejects sites over 1 GB, so the local ship loops (`tmp/auto_ship2.sh`, `tmp/auto_ship_features.sh`, `tmp/post_batch.sh`) refuse to ship when `public/data` exceeds a 950 MB safety threshold; `ship.sh` itself has no size check, so check `du -sm public/data` before running it by hand. After rebuilding bundles or schedules, run `python pipeline/feature_availability.py` first so `features.json` matches what ships.
+
 ---
 
 ## Methodology & OSM Tagging Calls
 
-- **Walking network**: All pedestrian-accessible OpenStreetMap ways within a 3.5 km buffer of each city boundary (so stations just outside the border still serve residents inside). Walking distances are precomputed via multi-source Dijkstra per mode (`scipy.sparse.csgraph.dijkstra`) up to 3.6 km and packaged into one PMTiles file per city (`public/data/tiles/<city_id>.pmtiles`). Low-zoom vector tiles (`z8–z11`) thin streets by road class and cap tile sizes while preserving exact population dot densities and full street detail when zoomed in.
+- **Walking network**: All pedestrian-accessible OpenStreetMap ways within a 3.5 km buffer of each city boundary (so stations just outside the border still serve residents inside). Walking distances are precomputed via multi-source Dijkstra per mode (`scipy.sparse.csgraph.dijkstra`) up to 3.6 km and packaged into one PMTiles file per city (`public/data/tiles/<city_id>.pmtiles`). City archives stop at zoom 12 (`TILE_MAXZOOM` in `pipeline/tiles_config.py`) and MapLibre overzooms beyond it. Streets are built in two passes: `z8–z11` thin by road class and cap tile sizes (`--drop-smallest-as-needed`), while `z12` is uncapped (every segment kept, 8192 extent, the same ground precision the former z13 tiles had). Population dots keep their exact densities: the 25 people/dot tier that used to need z13 is stored at z12 with property `t=1` and filtered client-side in `src/map.ts` (shown from zoom 13). Archives built earlier with a z13 maximum still load; `build_analysis.py --refresh-tiles` rebuilds them (see below).
 - **Station deduplication**: Duplicate OSM station nodes, `stop_position` nodes, platforms, and `public_transport=stop_area` members belonging to the same station and mode are merged into a single station while preserving constituent entrances/platforms as routing access points.
 - **Population & area**: Computed on GHSL GHS-POP 2025 (`GHS_POP_E2025_GLOBE_R2023A_54009_100`, 100 m × 100 m equal-area Mollweide grid). Ocean/open-water `nodata` cells (`-200`) are excluded; inland/estuary cells within OSM municipal boundaries are retained uniformly across cities. Nearly all cities match official figures within ±15%. A few cities show known GHSL R2023A allocation divergence despite exact administrative boundaries:
   - **Shanghai (`+47%`) & Beijing (`+26%`)**: GHSL distributes municipal population by built-up building volume (`GHS-BUILT-V`), concentrating extra population into high-rise central districts (especially Pudong/Puxi and inner Beijing) relative to registered census counts.
@@ -110,9 +112,9 @@ rm -f /tmp/transit-reach-data.tar
 
 ---
 
-## City Boundaries (All 148 Cities)
+## City Boundaries (All 256 Cities)
 
-Comparable "the city itself" administrative boundaries are used across all 148 cities. In Türkiye, metropolitan municipalities span entire mostly-rural provinces, so the central urban districts (*merkez ilçeler*) are used instead; analogous urban-core district groupings are used for Shanghai, Beijing, Moscow, Athens, Baku, Santiago, Sydney, and Melbourne.
+Comparable "the city itself" administrative boundaries are used across all 256 cities. In Türkiye, metropolitan municipalities span entire mostly-rural provinces, so the central urban districts (*merkez ilçeler*) are used instead; analogous urban-core district groupings are used for Shanghai, Beijing, Moscow, Athens, Baku, Santiago, Sydney, and Melbourne.
 
 | Continent | City | Country | Boundary Chosen |
 | --- | --- | --- | --- |
@@ -138,6 +140,9 @@ Comparable "the city itself" administrative boundaries are used across all 148 c
 | Europe | Milan | Italy | Municipality of Milan (Comune di Milano) |
 | Europe | Rome | Italy | Municipality of Rome (Comune di Roma / Roma Capitale) |
 | Europe | Amsterdam | Netherlands | Municipality of Amsterdam (Gemeente Amsterdam) |
+| Europe | Delft | Netherlands | Gemeente Delft (OSM relation 271202) |
+| Europe | The Hague | Netherlands | Gemeente Den Haag (OSM relation 192736) |
+| Europe | Utrecht | Netherlands | Gemeente Utrecht (OSM relation 419203) |
 | Europe | Oslo | Norway | Oslo municipality |
 | Europe | Warsaw | Poland | City of Warsaw (Miasto stołeczne Warszawa) |
 | Europe | Lisbon | Portugal | Municipality of Lisbon (Município de Lisboa) |
@@ -265,6 +270,8 @@ Comparable "the city itself" administrative boundaries are used across all 148 c
 | Oceania | Sydney | Australia | 19 inner & middle metropolitan LGAs of Sydney (City of Sydney to Parramatta, Ryde, Chatswood, Canterbury-Bankstown & Randwick) |
 | Oceania | Auckland | New Zealand | Auckland Council area clipped to the contiguous urban area (excludes rural north/south and the Hauraki Gulf islands) |
 
+Delft, The Hague and Utrecht take their city-limit polygons from the OSM municipality relations named in `cities.json` (`boundary.relation_ids`), extracted from Geofabrik's Zuid-Holland (Delft, The Hague) and Utrecht provincial files. Their district breakdowns (the optional analysis data) come from CBS Wijken en Buurten via PDOK, using municipality codes GM0503 (Delft), GM0518 (The Hague) and GM0344 (Utrecht) in `pipeline/build_analysis.py`. The table above lists the original set; `cities.json` is the authoritative list.
+
 ### Data notes
 
 Population comes from GHSL GHS-POP R2023A (2025 epoch) inside each boundary. Where it differs from the official figure by more than ±15%, the coverage percentages are still internally consistent (both covered and total population come from the same grid), but the absolute numbers should be read with care:
@@ -288,7 +295,9 @@ Population comes from GHSL GHS-POP R2023A (2025 epoch) inside each boundary. Whe
 
 ### Optional interactive analysis data
 
-Analysis bundles are separate from the standard city map and use the fixed city-limit region. They contain the same GHSL population cells, street graph weights and station connectors used by the offline baseline. The versioned `public/data/analysis/manifest.json` lists available cities; each listed bundle is a gzip-compressed `<city-id>.json.gz`. A city absent from the manifest has no interactive analysis data. Each bundle separately records whether district breakdowns are available, their source, and the fraction of estimated residents assigned to a district. An unassigned remainder retains all other residents.
+Analysis bundles are separate from the standard city map and use the fixed city-limit region. They contain the same GHSL population cells, street graph weights and station connectors used by the offline baseline. The versioned `public/data/analysis/manifest.json` lists available cities and each one's format; a city absent from the manifest has no interactive analysis data. Each bundle separately records whether district breakdowns are available, their source, and the fraction of estimated residents assigned to a district. An unassigned remainder retains all other residents.
+
+**Bundle format v2** (`<city-id>.bin.gz`, defined in [`pipeline/analysis_codec.py`](pipeline/analysis_codec.py)): a gzip file whose payload starts with the magic `TRA2`, a length-prefixed JSON header (boundary, station fingerprint, district info, provenance, stations with their connector nodes, district polygons), then nine binary streams (node longitudes and latitudes, edge endpoints, edge weights, cell snap nodes, snap distances, cell districts and cell populations) as varints of deltas. The street graph is contracted: only degree != 2 nodes, snap nodes of populated cells and station connector nodes are stored, and a chain of degree-2 nodes becomes one edge carrying the exact sum of its weights. Coordinates are quantised to 1e-6 degrees and weights to millimetres (stored as a residual against the chord length of the quantised coordinates). Before contraction the graph is pruned losslessly (`prune_mask`): components without a populated cell or station are dropped and dead-end spurs whose tip is neither are stripped repeatedly, because no path between kept nodes can cross them, so every cell-to-station distance is unchanged. Pruned bundles carry `graphPruned: true` in the header. The older v1 format (`<city-id>.json.gz`) is still readable; `--convert-v1` migrates it.
 
 Build a city after building its map and stations from the **same** OSM extract:
 
@@ -299,27 +308,61 @@ Build a city after building its map and stations from the **same** OSM extract:
 .venv/bin/python pipeline/build_analysis.py --all --skip-existing --continue-on-error
 ```
 
-The analysis builder checks station rows against the existing city stations file and records its SHA-256 hash; if OSM data has changed, it fails rather than mixing station IDs across builds. Retain the matching station file, summary and map tiles alongside each bundle. Build into a separate working copy when refreshing existing assets, and validate before replacing them. For a single-city summary entry saved as JSON, run:
+`pipeline/build_analysis.py` flags:
+
+| Flag | Effect |
+| --- | --- |
+| `cities...` / `--all` | City IDs to build, or every configured city (one of the two is required) |
+| `--skip-existing` | Skip cities that already have a bundle |
+| `--continue-on-error` | Record a failing city and carry on; the exit code is still non-zero |
+| `--rebuild-on-mismatch` | If the freshly extracted stations differ from the published station file, run the full `build_city` build (with the urban-centre pass) for that city first, so map, stations and analysis share one OSM vintage. Without it a mismatch stops the build |
+| `--refresh-tiles` | First re-run the full map build for cities whose PMTiles archive max zoom is not the current `TILE_MAXZOOM`. Combined with `--skip-existing`, the bundle is rebuilt only when the refreshed stations no longer match its station fingerprint |
+| `--repack` | Prune and re-contract existing v2 bundles in place, with no OSM extraction; per-cell walking distances must not change, and each result is validated. Bundles already marked `graphPruned` are skipped |
+| `--convert-v1` | Convert existing v1 bundles to v2 without OSM; the v1 file is deleted only once the v2 file validates |
+| `--backup-dir DIR` | With `--convert-v1`: copy each v1 file here before deleting it |
+| `--cleanup` | Delete cached PBF slices after each city (keeps those still needed by later targets) |
+| `--manifest-only` | Only rewrite `manifest.json` from the bundles on disk |
+
+A full refresh of all existing assets looks like `build_analysis.py --all --refresh-tiles --skip-existing --rebuild-on-mismatch --cleanup`.
+
+The analysis builder checks station rows against the existing city stations file and records its SHA-256 hash (`stationFingerprint`); if OSM data has changed, it fails rather than mixing station IDs across builds (unless `--rebuild-on-mismatch` is given). Retain the matching station file, summary and map tiles alongside each bundle. Build into a separate working copy when refreshing existing assets, and validate before replacing them. Conversion and repack validate automatically. To validate by hand:
 
 ```sh
-.venv/bin/python pipeline/validate_analysis.py public/data/analysis/ankara.json.gz path/to/ankara-summary-entry.json
+.venv/bin/python pipeline/validate_analysis.py --city ankara
+.venv/bin/python pipeline/validate_analysis.py public/data/analysis/ankara.bin.gz path/to/ankara-summary-entry.json
 ```
 
-The validator replays all available mode combinations against the published population curves. It checks population-cell totals and district indices. Dutch district boundaries are fetched from the CBS PDOK 2025 Wijken endpoint and cached under `cache/districts/`; the build verifies the municipality, year and response completeness. Other configured city limits made from multiple named OSM districts use those administrative polygons. Where no district source is available, the bundle marks the district feature unavailable instead of inventing subdivisions. Existing maps do not automatically acquire bundles when the pipeline changes.
+The validator replays all available mode combinations against the `summary.json` population curves and requires them to match within 1 person. It also checks that district populations (including the unassigned remainder) sum to the cell total within 0.5 and that the cell total equals the summary `ghsl_pop` within 0.51. With `--compare-v1 <old.json.gz>` it checks that v2 graph distances match the v1 graph within 0.05 m.
+
+Dutch district boundaries are fetched from the CBS PDOK 2025 Wijken endpoint and cached under `cache/districts/`; the build verifies the municipality, year and response completeness. Other configured city limits made from multiple named OSM districts use those administrative polygons. Where no district source is available, the bundle marks the district feature unavailable instead of inventing subdivisions. Existing maps do not automatically acquire bundles when the pipeline changes.
+
+### Feature availability (`features.json`)
+
+`python pipeline/feature_availability.py` writes `public/data/features.json`: for every city in `summary.json`, whether network analysis, district breakdowns and frequent-service schedules are really available (plus the district source, schedule modes, schedule source and notes). A bundle or schedule file counts only if it is listed in the manifest (bundles) and its `stationFingerprint` equals the SHA-256 of the city's current `stations/<id>.json`; stale or unmatched files are reported in `notes` and treated as unavailable. Regenerate it after any bundle, schedule or station change, before shipping. The app (`src/features.ts`, `src/analysis-ui.ts`) loads it with `no-cache`; where a feature is missing for a city it shows an explicit "Unavailable" message with the reason instead of a blank or partial panel, and if `features.json` itself is absent it falls back to detecting availability from the data it actually loaded.
 
 ### Rebuilding frequent-service schedules
 
-Schedule files are conservative snapshots, not live service. The GTFS builder keeps routes and directions separate, checks the largest gap including the window edges, includes calendar exceptions and previous-day trips after midnight, and excludes non-pickup calls, trips without direction IDs, and frequency entries without `exact_times=1`. Stations match only with the same mode, normalized stop name, and coordinates within 150 m; ambiguous matches are omitted. Ordinary bus routes are not assumed to be BRT. Generic GTFS rail (type 2) is counted as commuter rail only for identifiable local labels: Sprinter, Stoptrein, and numbered S, RS or RB routes; unknown and intercity rail are omitted. Extended suburban rail type 109 is accepted. Each output records a SHA-256 fingerprint of its station file and is written atomically.
+Schedule files are conservative snapshots, not live service. "Frequent" means a 15-minute headway (`headwayMinutes: 15`) in the 08:00–09:00 weekday window (further weekday windows are recorded under `windows`). The GTFS builder (`pipeline/build_schedules.py`) groups departures per station, date, route **and direction**; a group qualifies only if its largest gap, including the window edges, is at most 15 minutes. The headline `stationIds` rule requires one single route+direction group to qualify on every selected date (not necessarily the same group each day), so routes are never pooled. It honours `calendar.txt` and `calendar_dates.txt`, places times past 24:00:00 on the following day (previous-day trips after midnight), and excludes non-pickup calls, final stops, untimed calls, and frequency entries without `exact_times=1`. Direction is `direction_id`, falling back to the trip's final stop as a conservative proxy. Stations match only with the same mode, normalized stop name, and coordinates within 150 m; ambiguous matches are omitted. Ordinary bus routes are not assumed to be BRT. Generic GTFS rail (type 2) is counted as commuter rail only for identifiable local labels: Sprinter, Stoptrein, and numbered S, RS or RB routes (or everywhere with `--rail-commuter`); unknown and intercity rail are omitted. Extended suburban rail type 109 is accepted. Each output records a SHA-256 fingerprint of its station file and is written atomically.
 
-For the Dutch snapshot, download the [OVapi national feed](https://gtfs.ovapi.nl/nl/gtfs-nl.zip) to `cache/gtfs/ovapi-nl.zip`, then run, for example:
+A second, separate and opt-in figure, `corridorStationIds`, additionally pools all routes of the same mode that leave a station towards the same next stop (matched by normalized stop name). It is a superset of `stationIds` and is shown as its own figure, never merged into the strict one.
+
+Sources are configured in [`pipeline/gtfs_sources.json`](pipeline/gtfs_sources.json) (per city: feeds with name, URL, license and optional `file`/`rail_commuter`/`keep`, a timezone, optional explicit `dates`, and a `matched_by` note; an `_unavailable` map records cities with no usable feed and why). To build every configured city:
+
+```sh
+python pipeline/build_all_schedules.py [--cities a,b] [--skip-fresh] [--refresh]
+```
+
+It downloads each feed into `cache/gtfs/` with a `.meta.json` sidecar (URL, SHA-256, size), parses a feed shared by several cities once, and uses the first ordinary Mon–Fri week inside the feed's validity unless `dates` is set. Zips larger than `--keep-max-mb` (default 100) are deleted after the build; their SHA-256 stays in the output and the log. `--skip-fresh` skips cities whose output matches the current station file, and Ankara is delegated to the Başkentray PDF builder. Every schedule output records the feed SHA-256 (`feedSha256`), feed version and validity.
+
+To build one Dutch city by hand, download the [OVapi national feed](https://gtfs.ovapi.nl/nl/gtfs-nl.zip) to `cache/gtfs/ovapi-nl.zip`, then run, for example:
 
 ```sh
 python pipeline/build_schedules.py cache/gtfs/ovapi-nl.zip --city amsterdam \
-  --dates 2026-11-30,2026-12-01,2026-12-02,2026-12-03,2026-12-04 \
+  --dates 2026-12-07,2026-12-08,2026-12-09,2026-12-10,2026-12-11 \
   --name 'OVapi NL GTFS' --url https://gtfs.ovapi.nl/nl/gtfs-nl.zip
 ```
 
-Repeat with another city ID and its station file. Both builders accept `--station-file` and `--output` to stage assets against a rebuilt station list before installing it. The checked snapshot uses feed version `9722`, valid 2026-11-26 through 2027-12-11, SHA-256 `a855dacd886f32999e2987c6075dcea1ffa4624dc8fcde106cea38beaf4a216c`, for 08:00–09:00 Europe/Amsterdam on the five dates shown. The feed URL changes over time; retain the original zip to reproduce the snapshot.
+Repeat with another city ID and its station file. Both builders accept `--station-file` and `--output` to stage assets against a rebuilt station list before installing it. The checked snapshot (shipped `amsterdam.json`) uses OVapi feed version `9744`, valid 2026-12-05 through 2027-12-11, SHA-256 `a6ebcc0bf91b3a7d945f24cb418625915ca97572007a947921f14bc299db809c`, for 08:00–09:00 Europe/Amsterdam on the five dates shown. The OVapi URL always serves the latest feed, so the checksum identifies one snapshot; retain the original zip to reproduce it (the earlier snapshot, version `9722`, had SHA-256 `a855dacd886f32999e2987c6075dcea1ffa4624dc8fcde106cea38beaf4a216c`).
 
 For Ankara, install `pdfplumber` from `pipeline/requirements.txt` and download the operator's two linked PDFs from the [Başkentray timetable page](https://www.tcddtasimacilik.gov.tr/baskentray/tr/gunluk-tren-saatleri): [Sincan–Kayaş](https://adminapi.tcddtasimacilik.gov.tr/files/public/de1c8187-5dd7-4afa-8e7b-4a8a4263d689-S%C4%B0NCAN-KAYA%C5%9E%202025.pdf) and [Kayaş–Sincan](https://adminapi.tcddtasimacilik.gov.tr/files/public/d998ed15-2ca6-48a5-9b1d-47a83803d66c-KAYA%C5%9E-S%C4%B0NCAN%202025.pdf). Then run:
 

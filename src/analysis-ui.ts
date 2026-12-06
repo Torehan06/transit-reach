@@ -4,11 +4,11 @@ import { formatDistance } from './stats';
 import { CityFeatures, featuresFor, loadFeatures, unavailableReason } from './features';
 import { AppState, MODES, MODE_BY_CODE, ModeCode } from './types';
 import { loadAnalysis } from './analysis-data';
+import { FrequentWindow, corridorAvailable, scheduleWindows, encodeAnalysis, decodeCorridor } from './frequent-rule';
 import { AnalysisData, cellCovered, distances, snapToEdge, snapSeeds, snapDistance, shortcutLinks, EdgeSnap, reachableEdges, modeDistances, proposalMetrics, shortcutMetrics } from './network-analysis';
 
 type Point = [number, number];
-type FrequentWindow = { windowStart: string; windowEnd: string; stationIds: number[] };
-type Schedule = { version: 1; stationFingerprint: string; provenance: { name: string; url: string }[]; timezone: string; dates: string[]; windowStart: string; windowEnd: string; headwayMinutes: number; serviceNote?: string; stationIds: number[]; matchedStationIds: number[]; windows?: FrequentWindow[] };
+type Schedule = { version: 1; stationFingerprint: string; provenance: { name: string; url: string }[]; timezone: string; dates: string[]; windowStart: string; windowEnd: string; headwayMinutes: number; serviceNote?: string; stationIds: number[]; corridorStationIds?: number[]; matchedStationIds: number[]; windows?: FrequentWindow[] };
 const empty: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] };
 const esc = (s: string) => s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
 const fmt = (n: number) => Math.round(n).toLocaleString();
@@ -57,6 +57,7 @@ export class AnalysisUI {
   private district: number | null = null;
   private shareUrl = '';
   private showFrequent = false;
+  private corridor = false;
   private windowIndex = 0;
   private pendingRestore: string | null | undefined;
   private doneButton: HTMLButtonElement;
@@ -79,6 +80,7 @@ export class AnalysisUI {
     this.panel.addEventListener('change', e => {
       const input = e.target as HTMLInputElement;
       if (input.dataset.action === 'frequent') { this.showFrequent = input.checked; this.render(); }
+      if (input.dataset.action === 'corridor') { this.corridor = input.checked; this.render(); this.changed(); }
       if (input.dataset.action === 'window') { this.windowIndex = Number(input.value) || 0; this.render(); }
     });
     this.tm.map.on('click', e => {
@@ -95,12 +97,13 @@ export class AnalysisUI {
     this.restore(new URLSearchParams(location.hash.slice(1)).get('analysis'));
     this.render();
   }
-  shareParam(): string | null { return this.proposals.some(p => p.length) || this.shortcut.length ? JSON.stringify({ p: this.proposals, w: this.shortcut }) : null; }
+  shareParam(): string | null { return encodeAnalysis(this.proposals, this.shortcut, this.corridor); }
   restore(raw: string | null): void {
     if (this.city !== this.state.cityId || !this.city) { this.pendingRestore = raw; return; }
     this.applyRestore(raw);
   }
   private applyRestore(raw: string | null): void {
+    this.corridor = decodeCorridor(raw);
     if (!raw) { this.proposals = [[], []]; this.shortcut = []; return; }
     try {
       const obj = JSON.parse(raw);
@@ -355,31 +358,28 @@ export class AnalysisUI {
     this.source('analysis-districts', { type: 'FeatureCollection', features: data.districts.flatMap((d, i) => d.geometry ? [{ type: 'Feature' as const, properties: { index: i, selected: i === this.district }, geometry: d.geometry }] : []) });
   }
 
-  private windows(s: Schedule): { start: string; end: string; ids: number[]; label: string }[] {
-    const out = [{ start: s.windowStart, end: s.windowEnd, ids: s.stationIds, label: `${s.windowStart}–${s.windowEnd} (default)` }];
-    for (const w of s.windows ?? []) if (w && Array.isArray(w.stationIds) && !(w.windowStart === s.windowStart && w.windowEnd === s.windowEnd)) out.push({ start: w.windowStart, end: w.windowEnd, ids: w.stationIds, label: `${w.windowStart}–${w.windowEnd}` });
-    return out;
-  }
-  private scheduleSummary(win: { start: string; end: string } | null): string {
+  private scheduleSummary(win: { start: string; end: string } | null, corridor = false): string {
     const s = this.schedule!; const w = win ?? { start: s.windowStart, end: s.windowEnd };
-    return `<p class="gaps-note">Frequent = a train, tram or bus at least every <b>${s.headwayMinutes} minutes</b> on a weekday, ${esc(w.start)}–${esc(w.end)} ${esc(s.timezone)} (${s.dates.map(esc).join(', ')}). ${s.serviceNote ? esc(s.serviceNote) + ' ' : ''}Sources: ${s.provenance.map(p => `<a href="${esc(p.url)}" target="_blank" rel="noopener noreferrer">${esc(p.name)}</a>`).join('; ')}.</p>`;
+    return `<p class="gaps-note">Frequent = a train, tram or bus (${corridor ? 'pooling same-mode routes to the same next stop' : 'single route, one direction'}) at least every <b>${s.headwayMinutes} minutes</b> on a weekday, ${esc(w.start)}–${esc(w.end)} ${esc(s.timezone)} (${s.dates.map(esc).join(', ')}). ${s.serviceNote ? esc(s.serviceNote) + ' ' : ''}Sources: ${s.provenance.map(p => `<a href="${esc(p.url)}" target="_blank" rel="noopener noreferrer">${esc(p.name)}</a>`).join('; ')}.</p>`;
   }
   private frequentBlock(data: AnalysisData, population: number, baseline: Float64Array, key: string): string {
     const s = this.schedule!; const modes = this.state.enabledModes; const threshold = this.state.distanceM;
-    const wins = this.windows(s); const wi = Math.min(this.windowIndex, wins.length - 1); const win = wins[wi];
+    const corridorOk = corridorAvailable(s); const useCorridor = this.corridor && corridorOk; const wins = scheduleWindows(s, useCorridor); const wi = Math.min(this.windowIndex, wins.length - 1); const win = wins[wi];
     const frequent = new Set(win.ids); const matched = new Set(s.matchedStationIds);
     const stations = this.tm.getStations();
-    const scheduleKey = `schedule:${key}:${wi}`; let sd = this.resultCache.get(scheduleKey); if (!sd) { sd = modeDistances(data, modes, undefined, [], undefined, frequent); this.resultCache.set(scheduleKey, sd); }
+    const scheduleKey = `schedule:${key}:${wi}:${useCorridor ? 'c' : 's'}`; let sd = this.resultCache.get(scheduleKey); if (!sd) { sd = modeDistances(data, modes, undefined, [], undefined, frequent); this.resultCache.set(scheduleKey, sd); }
     let freqPop = 0, allPop = 0;
     for (const c of data.cells) { if (cellCovered(c, sd, threshold)) freqPop += c[2]; if (cellCovered(c, baseline, threshold)) allPop += c[2]; }
     const enabled = stations.filter(st => modes.has(st.mode)); const qualifying = enabled.filter(st => frequent.has(st.id)); const unknown = enabled.filter(st => !matched.has(st.id));
     const pct = (n: number) => population ? (100 * n / population).toFixed(1) : '0.0';
     const modeRows = MODES.map(m => { const all = stations.filter(st => st.mode === m.code); if (!all.length) return ''; const mt = all.filter(st => matched.has(st.id)).length; const fr = all.filter(st => frequent.has(st.id)).length; return `<tr><th scope="row">${m.shortLabel}${modes.has(m.code) ? '' : ' (off)'}</th><td>${all.length}</td><td>${mt ? mt : 'none'}</td><td>${mt ? fr : 'unknown'}</td><td>${all.length - mt}</td></tr>`; }).join('');
     this.source('analysis-frequent', { type: 'FeatureCollection', features: this.showFrequent ? qualifying.map(st => ({ type: 'Feature' as const, properties: {}, geometry: { type: 'Point' as const, coordinates: [st.lon, st.lat] } })) : [] });
-    return `${wins.length > 1 ? `<label class="analysis-field">Weekday window <select data-action="window" aria-label="Weekday time window">${wins.map((w, i) => `<option value="${i}"${i === wi ? ' selected' : ''}>${esc(w.label)}</option>`).join('')}</select></label>` : ''}${this.scheduleSummary(win)}`
+    const ruleControl = `<label class="analysis-check"><input type="checkbox" data-action="corridor" ${useCorridor ? 'checked' : ''}${corridorOk ? '' : ' disabled'}> Pool routes on shared corridors</label>`
+      + (corridorOk ? `<p class="gaps-note">${useCorridor ? 'Corridor rule: routes of the same mode heading to the same next stop are pooled, so a station can qualify without any single route meeting the headway.' : 'Strict rule: one route in one direction must meet the headway. Tick the box to also pool same-mode routes heading to the same next stop.'}</p>` : this.unavailable('This city\'s schedule data has no corridor figure, so only the strict single-route rule is available.'));
+    return `${wins.length > 1 ? `<label class="analysis-field">Weekday window <select data-action="window" aria-label="Weekday time window">${wins.map((w, i) => `<option value="${i}"${i === wi ? ' selected' : ''}>${esc(w.label)}</option>`).join('')}</select></label>` : ''}${this.scheduleSummary(win, useCorridor)}`
       + `<table class="analysis-table"><thead><tr><th scope="col"></th><th scope="col">All enabled stations</th><th scope="col">Frequent only</th></tr></thead><tbody><tr><th scope="row">Stations</th><td>${enabled.length}</td><td>${qualifying.length}</td></tr><tr><th scope="row">Residents within ${formatDistance(threshold, this.state.unit)}</th><td>${fmt(allPop)} (${pct(allPop)}%)</td><td>${fmt(freqPop)} (${pct(freqPop)}%)</td></tr></tbody></table>`
       + (qualifying.length ? '' : '<p class="gaps-note">No qualifying stations among the enabled modes, so frequent coverage is 0.</p>')
       + `<table class="analysis-table"><caption>Schedule match by mode</caption><thead><tr><th scope="col">Mode</th><th scope="col">Stations</th><th scope="col">With schedule</th><th scope="col">Frequent</th><th scope="col">Unknown</th></tr></thead><tbody>${modeRows}</tbody></table>`
-      + `<p class="gaps-note">${unknown.length ? `${unknown.length} enabled station${unknown.length === 1 ? ' has' : 's have'} no schedule match: their service is <b>unknown</b>, not treated as frequent, so frequent coverage is a lower bound.` : 'All enabled stations are matched to schedules.'}${this.features?.scheduleSource ? ` Feed: ${esc(this.features.scheduleSource)}.` : ''}</p><label class="analysis-check"><input type="checkbox" data-action="frequent" ${this.showFrequent ? 'checked' : ''}> Show frequent stations on the map</label>`;
+      + `<p class="gaps-note">${unknown.length ? `${unknown.length} enabled station${unknown.length === 1 ? ' has' : 's have'} no schedule match: their service is <b>unknown</b>, not treated as frequent, so frequent coverage is a lower bound.` : 'All enabled stations are matched to schedules.'}${this.features?.scheduleSource ? ` Feed: ${esc(this.features.scheduleSource)}.` : ''}</p><label class="analysis-check"><input type="checkbox" data-action="frequent" ${this.showFrequent ? 'checked' : ''}> Show frequent stations on the map</label>${ruleControl}`;
   }
 }

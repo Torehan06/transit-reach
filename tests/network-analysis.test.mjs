@@ -63,8 +63,10 @@ test('decodes the real Delft v2 bundle and reproduces the v1-derived covered pop
   const data = decodeAnalysisV2(new Uint8Array(gunzipSync(readFileSync(path))));
   assert.equal(data.version, 1);
   assert.equal(data.formatVersion, 2);
-  assert.equal(data.nodes.length, 51954);
-  assert.equal(data.edges.length, 75196);
+  // Graph size depends on lossless pruning (spurs and resident-less components dropped), so only bound it;
+  // the coverage references below are the real check.
+  assert.ok(data.nodes.length > 0 && data.nodes.length <= 51954, `nodes ${data.nodes.length}`);
+  assert.ok(data.edges.length > 0 && data.edges.length <= 75196, `edges ${data.edges.length}`);
   assert.equal(data.cells.length, 1991);
   assert.equal(data.districts.at(-1).name, 'Unassigned');
   assert.ok(data.edges.every(([a, b, w]) => a >= 0 && b < data.nodes.length && w > 0));

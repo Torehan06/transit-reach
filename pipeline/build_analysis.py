@@ -596,14 +596,24 @@ def main():
                 print(f'  [tiles] {cid}: archive max zoom is not {TILE_MAXZOOM}; rebuilding map assets')
                 rebuild_map(city)
                 if args.skip_existing and has_bundle and bundle_fingerprint(cid) == station_fingerprint(cid):
-                    print(f'  [analysis] {cid}: stations unchanged; keeping the existing bundle')
-                    continue
+                    # Same stations is not enough: the map rebuild recomputes the summary curves from its own
+                    # street graph, so keep the bundle only if it still reproduces them.
+                    from validate_analysis import summary_entry_for, validate
+                    try:
+                        validate(OUT / f'{cid}.bin.gz', summary_entry_for(cid))
+                        print(f'  [analysis] {cid}: stations unchanged and bundle validates; keeping it')
+                        continue
+                    except AssertionError as exc:
+                        print(f'  [analysis] {cid}: existing bundle no longer matches the summary ({exc}); rebuilding')
             if args.convert_v1:
                 convert_v1(cid, args.backup_dir)
             else:
                 build(city, args.rebuild_on_mismatch)
                 if (OUT / f'{cid}.json.gz').exists():
                     (OUT / f'{cid}.json.gz').unlink()  # superseded by the fresh v2 bundle
+                from validate_analysis import summary_entry_for, validate
+                validate(OUT / f'{cid}.bin.gz', summary_entry_for(cid))  # AssertionError -> reported as failed
+                print(f'  [analysis] {cid}: bundle reproduces the summary curves')
         except Exception as exc:
             print(f'[analysis][ERROR] {cid}: {exc}', file=sys.stderr)
             failed.append(cid)
