@@ -100,9 +100,9 @@ def compare_check(check: Dict[str, Any], replay: Dict[str, Any]) -> float:
         for i, d in enumerate(check['distancesM']):
             assert got['cellsLo'][i] <= ref['cells'][i] <= got['cellsHi'][i], \
                 f'{key} @ {d} m: cells {ref["cells"][i]} outside replay range [{got["cellsLo"][i]}, {got["cellsHi"][i]}]'
-            # reference sums are rounded to whole residents and the files store 0.01-resident cells: random
-            # error of about 0.003 per cell, so allow 1 + 5 sigma
-            slack = 1.0 + 0.015 * float(ref['cells'][i]) ** 0.5
+            # cell populations are stored losslessly (float32, as GHSL publishes them), so the only difference left is the
+            # reference's rounding of each curve value to whole residents
+            slack = 0.5 + 1e-6 * max(1.0, float(ref['population'][i]))
             assert got['populationLo'][i] - slack <= ref['population'][i] <= got['populationHi'][i] + slack, \
                 f'{key} @ {d} m: population {ref["population"][i]} outside replay range [{got["populationLo"][i]:.1f}, {got["populationHi"][i]:.1f}] +/- {slack:.1f}'
             worst = max(worst, abs(ref['population'][i] - got['population'][i]) / max(ref['population'][i], 1.0))

@@ -129,14 +129,17 @@ Each cell is exactly 0.01 km^2.
 
 ```
 magic "TRP1" | u32 headerLen | header JSON | 3 streams
-header: { "v":1, "cells":C, "cellAreaKm2":0.01, "snapScale":100, "popScale":100, "totalPop":P }
+header: { "v":2, "cells":C, "cellAreaKm2":0.01, "snapScale":100, "popEncoding":"float32-byte-planes", "totalPop":P }
   0 node  delta of (node + 1), cells sorted by node; 0 = not snapped
   1 snap  snap distance in centimetres
-  2 pop   round(residents * 100) (centi-persons)
+  2 pop   residents as the float32 values GHSL publishes, as 4 little-endian byte planes of C bytes each
+          (all lowest bytes, then the next bytes, ...), which compresses far better than interleaved floats
 ```
 
-Population is quantised to 0.01 resident, so a city total can differ from the unquantised GHSL sum by far less
-than one resident.
+Population is stored losslessly. An earlier draft rounded it to 0.01 resident, which is biased: about a fifth of
+the cells hold a few thousandths of a resident, and rounding them (to zero or up to 0.01) shifted a 700 000-resident
+coverage count by about three residents. With the exact values the engine's sums equal the Transit Reach sums
+up to the whole-resident rounding of the reference.
 
 ## `manifest.json`
 

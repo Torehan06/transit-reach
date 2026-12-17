@@ -28,15 +28,15 @@ function loadFrom(dir, id) {
  */
 function checkCity(city, check) {
   let worst = 0;
-  assert.ok(Math.abs(city.totalPopulation - check.totalPopulation) <= Math.max(1, check.totalPopulation * 1e-4), `total population ${city.totalPopulation} vs ${check.totalPopulation}`);
+  assert.ok(Math.abs(city.totalPopulation - check.totalPopulation) <= 0.011, `total population ${city.totalPopulation} vs ${check.totalPopulation}`);
   assert.equal(city.cellCount, check.totalCells);
   for (const [modes, ref] of Object.entries(check.byModes)) {
     const sel = { modes: [...modes] };
     check.distancesM.forEach((d, i) => {
       const lo = city.coverage(sel, d - 0.05), mid = city.coverage(sel, d), hi = city.coverage(sel, d + 0.05);
       assert.ok(lo.cells <= ref.cells[i] && ref.cells[i] <= hi.cells, `${modes} @ ${d} m: cells ${ref.cells[i]} outside [${lo.cells}, ${hi.cells}]`);
-      // reference sums are whole residents and the files store 0.01-resident cells: 1 + 5 sigma of that rounding
-      const slack = 1 + 0.015 * Math.sqrt(ref.cells[i]);
+      // cell populations are stored losslessly, so the only difference left is the reference's rounding to whole residents
+      const slack = 0.5 + 1e-6 * Math.max(1, ref.population[i]);
       assert.ok(lo.population - slack <= ref.population[i] && ref.population[i] <= hi.population + slack, `${modes} @ ${d} m: population ${ref.population[i]} outside [${lo.population}, ${hi.population}] +/- ${slack}`);
       worst = Math.max(worst, Math.abs(mid.population - ref.population[i]) / Math.max(1, ref.population[i]));
     });
