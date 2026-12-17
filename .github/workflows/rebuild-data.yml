@@ -1,0 +1,216 @@
+name: Rebuild city data
+
+# Rebuilds the complete public/data tree (map tiles, stations, summary*.json, analysis bundles, schedules, features.json)
+# on GitHub Actions and, when asked, publishes it as the release asset transit-reach-data.tar that deploy.yml downloads.
+# Cities are built in chunks (cities sharing one Geofabrik extract stay together), one job per chunk.
+# A release is never overwritten: publishing refuses if the tag already exists.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to publish (new tag, e.g. data-v4)'
+        default: data-v4
+      cities:
+        description: 'City ids separated by spaces, or "all"'
+        default: all
+      chunk:
+        description: 'Cities built per job'
+        default: '6'
+      reuse_run:
+        description: "Optional run id of an earlier run of this workflow whose chunk artifacts are merged in"
+        default: ''
+      schedules:
+        description: 'Also build GTFS frequent-service schedules (downloads the feeds listed in pipeline/gtfs_sources.json)'
+        type: boolean
+        default: true
+      publish:
+        description: 'Publish the release (refuses if the tag exists)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      count: ${{ steps.plan.outputs.count }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: plan
+        env:
+          CITIES: ${{ inputs.cities }}
+          CHUNK: ${{ inputs.chunk }}
+        run: |
+          python3 - <<'PY'
+          import json, os
+          cfg = json.load(open('cities.json'))
+          ids = [c['id'] for c in cfg]
+          sel = os.environ['CITIES'].split()
+          if sel == ['all']:
+              sel = ids
+          if sel == ['none']:
+              sel = []
+          missing = [c for c in sel if c not in ids]
+          assert not missing, f'unknown city ids: {missing}'
+          # keep cities that share one raw extract together: it is downloaded once per job
+          def key(cid):
+              p = next(c for c in cfg if c['id'] == cid)['pbf']
+              return (p.get('source', ''), p.get('path') or p.get('name') or '', cid)
+          sel.sort(key=key)
+          k = max(1, int(os.environ['CHUNK']))
+          chunks = [sel[i:i + k] for i in range(0, len(sel), k)]
+          assert len(chunks) <= 250, len(chunks)
+          inc = [{'cities': ' '.join(c), 'name': f'{i:03d}-{c[0]}'} for i, c in enumerate(chunks)] or [{'cities': '', 'name': 'none'}]
+          open(os.environ['GITHUB_OUTPUT'], 'a').write('matrix=' + json.dumps({'include': inc}) + '\ncount=' + str(len(chunks)) + '\n')
+          print(len(sel), 'cities in', len(chunks), 'jobs')
+          PY
+
+  build:
+    needs: plan
+    if: ${{ needs.plan.outputs.count != '0' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix: ${{ fromJson(needs.plan.outputs.matrix) }}
+    name: build ${{ matrix.name }}
+    steps:
+      - name: Free disk space
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL; df -h / | tail -1
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: pipeline/requirements.txt
+      - name: osmium
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool
+      - name: tippecanoe cache
+        id: tcache
+        uses: actions/cache@v4
+        with:
+          path: ~/tippecanoe-bin
+          key: tippecanoe-felt-main-v1
+      - name: Build tippecanoe (PMTiles output needs 2.17+)
+        if: steps.tcache.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get install -y -qq libsqlite3-dev zlib1g-dev build-essential
+          git clone --depth 1 https://github.com/felt/tippecanoe /tmp/tippecanoe
+          make -C /tmp/tippecanoe -j"$(nproc)"
+          make -C /tmp/tippecanoe install PREFIX="$HOME/tippecanoe-bin"
+      - name: Tool versions
+        run: |
+          echo "$HOME/tippecanoe-bin/bin" >> "$GITHUB_PATH"
+          "$HOME/tippecanoe-bin/bin/tippecanoe" --version 2>&1 | head -1
+          osmium --version | head -1
+      - run: pip install -r pipeline/requirements.txt
+      - name: Population tiles (fetched with retries before the build)
+        run: python pipeline/ghsl_tiles.py --out cache/ghsl ${{ matrix.cities }}
+      - name: Map, stations, summary and urban-centre stats
+        id: city
+        run: python pipeline/build_city.py ${{ matrix.cities }} --continue-on-error
+      - name: Analysis bundles
+        run: python pipeline/build_analysis.py ${{ matrix.cities }} --continue-on-error
+      - name: Non-residential built-up stats (optional; a city without them just omits the stat)
+        continue-on-error: true
+        run: python pipeline/build_city.py ${{ matrix.cities }} --nres-only --continue-on-error --cleanup
+      - uses: actions/upload-artifact@v4
+        with:
+          name: chunk-${{ matrix.name }}
+          path: |
+            public/data
+            !public/data/**/*.tmp*
+          retention-days: 7
+          compression-level: 0
+
+  assemble:
+    needs: [plan, build]
+    # Never assemble a dataset with a failed chunk: re-run the failed jobs, then this one follows.
+    if: ${{ always() && needs.plan.result == 'success' && (needs.build.result == 'success' || needs.build.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - name: Free disk space
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL; df -h / | tail -1
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: pipeline/requirements.txt
+      - run: pip install -r pipeline/requirements.txt
+      - name: Chunks of an earlier run
+        if: ${{ inputs.reuse_run != '' }}
+        uses: actions/download-artifact@v4
+        with:
+          pattern: chunk-*
+          path: parts
+          run-id: ${{ inputs.reuse_run }}
+          github-token: ${{ github.token }}
+      - name: Chunks of this run
+        if: ${{ needs.plan.outputs.count != '0' }}
+        uses: actions/download-artifact@v4
+        with:
+          pattern: chunk-*
+          path: parts
+      - name: Assemble public/data
+        run: |
+          ls parts | head -300
+          python pipeline/assemble_data.py parts
+          rm -rf parts
+          python pipeline/build_analysis.py --manifest-only
+      - name: Frequent-service schedules (GTFS feeds named in pipeline/gtfs_sources.json)
+        if: ${{ inputs.schedules }}
+        continue-on-error: true
+        run: python pipeline/build_all_schedules.py
+      - name: features.json
+        run: python pipeline/feature_availability.py
+      - name: Validate analysis bundles against the summary
+        run: |
+          fail=0
+          for f in public/data/analysis/*.bin.gz; do
+            id=$(basename "$f" .bin.gz)
+            python pipeline/validate_analysis.py --city "$id" >/dev/null 2>err.txt || { echo "::error::analysis bundle $id: $(tail -1 err.txt)"; fail=1; }
+          done
+          echo "validated $(ls public/data/analysis/*.bin.gz | wc -l) bundles"
+          exit $fail
+      - name: Sanity-compare with the previous release
+        run: |
+          mkdir -p /tmp/base
+          gh release download data-v2 --repo "${{ github.repository }}" --pattern transit-reach-data.tar --output - | tar -x -C /tmp/base data/summary.json || echo "baseline unavailable"
+          if [ -f /tmp/base/data/summary.json ]; then
+            python pipeline/validate_data.py --baseline /tmp/base/data/summary.json
+          else
+            python pipeline/validate_data.py
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Pack
+        run: |
+          du -sm public/data
+          tar -cf transit-reach-data.tar -C public data
+          ls -l transit-reach-data.tar; sha256sum transit-reach-data.tar | tee SHA256SUMS
+          tar -tf transit-reach-data.tar | grep -c . 
+      - uses: actions/upload-artifact@v4
+        with:
+          name: data-archive
+          path: |
+            transit-reach-data.tar
+            SHA256SUMS
+          retention-days: 7
+          compression-level: 0
+      - name: Publish release
+        if: ${{ inputs.publish }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="${{ inputs.tag }}"
+          if gh api "repos/${{ github.repository }}/releases/tags/$tag" >/dev/null 2>&1; then echo "::error::release $tag already exists; publish under a new tag"; exit 1; fi
+          n=$(python3 -c "import json;print(len(json.load(open('public/data/summary.json'))['cities']))")
+          gh release create "$tag" transit-reach-data.tar SHA256SUMS \
+            --title "City data $tag ($n cities)" \
+            --notes "Rebuilt on GitHub Actions from commit ${{ github.sha }} (workflow 'Rebuild city data'): tiles, stations, summary, analysis bundles, schedules, features.json for $n cities. Download with: gh release download $tag --pattern transit-reach-data.tar; tar -xf transit-reach-data.tar -C public"
