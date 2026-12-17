@@ -77,6 +77,15 @@ jobs:
         run: sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool
       - name: Python dependencies
         run: pip install -r pipeline/requirements.txt
+      - name: Network probe
+        continue-on-error: true
+        run: |
+          for h in download.geofabrik.de download.bbbike.org jeodpp.jrc.ec.europa.eu overpass-api.de gtfs.ovapi.nl github.com pypi.org; do
+            echo "== $h"; getent ahosts $h | head -3
+            curl -4 -sS -o /dev/null -I -m 15 -w "ipv4 %{http_code}\n" https://$h/ || true
+            curl -6 -sS -o /dev/null -I -m 15 -w "ipv6 %{http_code}\n" https://$h/ || true
+          done
+          ip addr | head -20; ip -6 route | head
       - name: Build
         run: python pipeline/build_reach_data.py --out out --version "${{ inputs.version }}" --cleanup ${{ matrix.cities }}
       - uses: actions/upload-artifact@v4
