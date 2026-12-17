@@ -110,6 +110,30 @@ jobs:
       - run: pip install -r pipeline/requirements.txt
       - name: Population tiles (fetched with retries before the build)
         run: python pipeline/ghsl_tiles.py --out cache/ghsl ${{ matrix.cities }}
+      - name: Raw OSM extracts (curl over IPv4 with retries; the build downloads whatever this misses)
+        env:
+          CITIES: ${{ matrix.cities }}
+        run: |
+          mkdir -p cache/pbf
+          python3 - <<'PY' > extracts.txt
+          import json, os
+          cfg = {c['id']: c for c in json.load(open('cities.json'))}
+          seen = set()
+          for cid in os.environ['CITIES'].split():
+              p = cfg[cid]['pbf']
+              if p.get('source') == 'geofabrik' and p['path'] not in seen:
+                  seen.add(p['path']); print(p['path'])
+              for k in ('uc_pbf',):
+                  u = cfg[cid].get(k) or {}
+                  if u.get('path') and u['path'] not in seen:
+                      seen.add(u['path']); print(u['path'])
+          PY
+          while read -r rel; do
+            name=$(basename "$rel")
+            curl -4 -fL --retry 8 --retry-all-errors --retry-delay 30 --connect-timeout 30 -o "cache/pbf/$name.part" "https://download.geofabrik.de/$rel" \
+              && mv "cache/pbf/$name.part" "cache/pbf/$name" || { echo "::warning::could not fetch $rel with curl; the build will retry"; rm -f "cache/pbf/$name.part"; }
+          done < extracts.txt
+          ls -l cache/pbf | head
       - name: Map, stations, summary and urban-centre stats
         id: city
         run: python pipeline/build_city.py ${{ matrix.cities }} --continue-on-error
