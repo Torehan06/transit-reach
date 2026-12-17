@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       cities:
-        description: 'City ids separated by spaces, or "atlas" (the 29 Atlas cities), or "all"'
+        description: 'City ids separated by spaces, or "atlas" (the 29 Atlas cities), "all", or "none"'
         default: atlas
       version:
         description: 'Dataset version number (files go to reach/v<version>/)'
@@ -14,6 +14,9 @@ on:
       chunk:
         description: 'Cities built per job'
         default: '1'
+      reuse_run:
+        description: 'Optional run id of an earlier build whose city artifacts are merged in (use cities=none to only assemble and publish)'
+        default: ''
       publish:
         description: 'Publish the release reach-data-v<version> (a version is immutable: refuses if the tag exists)'
         type: boolean
@@ -33,6 +36,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
+      count: ${{ steps.plan.outputs.count }}
     steps:
       - uses: actions/checkout@v4
       - id: plan
@@ -44,7 +48,9 @@ jobs:
           import json, os
           ids = [c['id'] for c in json.load(open('cities.json'))]
           sel = os.environ['CITIES'].split()
-          if sel == ['all']:
+          if sel == ['none']:
+              sel = []
+          elif sel == ['all']:
               sel = ids
           elif sel == ['atlas']:
               sel = os.environ['ATLAS_CITIES'].split()
@@ -52,13 +58,15 @@ jobs:
           assert not missing, f'unknown city ids: {missing}'
           k = max(1, int(os.environ['CHUNK']))
           chunks = [' '.join(sel[i:i + k]) for i in range(0, len(sel), k)]
-          assert 0 < len(chunks) <= 250, len(chunks)
-          open(os.environ['GITHUB_OUTPUT'], 'a').write('matrix=' + json.dumps({'include': [{'cities': c, 'name': c.replace(' ', '+')[:60]} for c in chunks]}) + '\n')
+          assert len(chunks) <= 250, len(chunks)
+          inc = [{'cities': c, 'name': c.replace(' ', '+')[:60]} for c in chunks] or [{'cities': '', 'name': 'none'}]
+          open(os.environ['GITHUB_OUTPUT'], 'a').write('matrix=' + json.dumps({'include': inc}) + '\ncount=' + str(len(chunks)) + '\n')
           print(len(sel), 'cities in', len(chunks), 'jobs')
           PY
 
   build:
     needs: plan
+    if: ${{ needs.plan.outputs.count != '0' }}
     runs-on: ubuntu-latest
     timeout-minutes: 300
     strategy:
@@ -86,8 +94,9 @@ jobs:
           retention-days: 7
 
   publish:
-    needs: build
-    if: ${{ always() && needs.build.result != 'cancelled' && needs.plan.result == 'success' }}
+    needs: [plan, build]
+    # Never assemble (or publish) a dataset with a failed city: a version is immutable.
+    if: ${{ always() && needs.plan.result == 'success' && (needs.build.result == 'success' || needs.build.result == 'skipped') }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -104,7 +113,18 @@ jobs:
           cache: npm
       - run: pip install -r pipeline/requirements.txt
       - run: npm ci
-      - uses: actions/download-artifact@v4
+      - name: Artifacts of an earlier run
+        if: ${{ inputs.reuse_run != '' }}
+        uses: actions/download-artifact@v4
+        with:
+          pattern: reach-*
+          path: parts
+          merge-multiple: true
+          run-id: ${{ inputs.reuse_run }}
+          github-token: ${{ github.token }}
+      - name: Artifacts of this run
+        if: ${{ needs.plan.outputs.count != '0' }}
+        uses: actions/download-artifact@v4
         with:
           pattern: reach-*
           path: parts
@@ -131,7 +151,7 @@ jobs:
           ls -l "reach-data-v$v.tar"; cat SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
-          name: reach-data-v${{ inputs.version }}
+          name: release-v${{ inputs.version }}
           path: |
             reach-data-v${{ inputs.version }}.tar
             SHA256SUMS
