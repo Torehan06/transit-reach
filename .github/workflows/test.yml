@@ -1,0 +1,63 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: pipeline/requirements.txt
+
+      - name: Install pipeline dependencies
+        run: pip install -r pipeline/requirements.txt
+
+      - name: Run Python tests
+        run: python -m unittest discover tests -v
+
+  node:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      # Some tests read real generated data (summary, schedules, analysis bundles), which is
+      # not in git. Pull just those files from the same release deploy.yml ships.
+      - name: Download test data from GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$(sed -n 's/^  DATA_RELEASE_TAG: *//p' .github/workflows/deploy.yml)
+          archive=$(sed -n 's/^  DATA_ARCHIVE_NAME: *//p' .github/workflows/deploy.yml)
+          echo "Using $archive from release $tag"
+          mkdir -p public
+          gh release download "$tag" --repo "${{ github.repository }}" --pattern "$archive" --output - \
+            | tar -x -C public --wildcards --exclude='*/._*' \
+                'data/summary.json' 'data/schedules/*' 'data/analysis/*'
+          test -f public/data/summary.json
+
+      - name: Run Node tests
+        run: npm test
