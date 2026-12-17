@@ -188,8 +188,11 @@ checked rather than assumed:
 * when `public/data/summary.json` is present the same test also compares it with `manifest.check` and reports every
   city whose number moved (different OpenStreetMap vintage).
 
-Tolerance: population within 0.1 % (or 1 resident), area exactly equal in cells; differences come only from the
-1 mm edge quantisation and 0.01-resident population quantisation.
+Tolerance, stated exactly: weights are stored to 1 mm and snap distances to 1 cm, so a cell within 5 cm of a
+distance threshold may fall on either side. The reference value must lie between the engine's value at
+`distance - 5 cm` and at `distance + 5 cm` (for cells and for residents), widened for residents by
+`1 + 0.015 x sqrt(cells)` to absorb the reference's rounding to whole residents and the 0.01-resident storage.
+Anything else fails the build.
 
 ## Known limits (v1)
 

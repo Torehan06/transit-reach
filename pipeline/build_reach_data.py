@@ -90,16 +90,19 @@ def replay_coverage(walk: Dict[str, Any], pop: Dict[str, Any], stations: List[Li
 
 
 def compare_check(check: Dict[str, Any], replay: Dict[str, Any]) -> float:
-    """Raise AssertionError unless every reference value lies within the replay's boundary range (+/- 1 resident
-    for the rounding of the reference); returns the worst relative population difference to the replay value."""
+    """Raise AssertionError unless every reference value lies within the replay's boundary range (+/- a small slack for
+    the reference's rounding and the 0.01-resident storage); returns the worst relative population difference to the replay value."""
     worst = 0.0
     for key, ref in check['byModes'].items():
         got = replay[key]
         for i, d in enumerate(check['distancesM']):
             assert got['cellsLo'][i] <= ref['cells'][i] <= got['cellsHi'][i], \
                 f'{key} @ {d} m: cells {ref["cells"][i]} outside replay range [{got["cellsLo"][i]}, {got["cellsHi"][i]}]'
-            assert got['populationLo'][i] - 1.0 <= ref['population'][i] <= got['population' + 'Hi'][i] + 1.0, \
-                f'{key} @ {d} m: population {ref["population"][i]} outside replay range [{got["populationLo"][i]:.1f}, {got["populationHi"][i]:.1f}]'
+            # reference sums are rounded to whole residents and the files store 0.01-resident cells: random
+            # error of about 0.003 per cell, so allow 1 + 5 sigma
+            slack = 1.0 + 0.015 * float(ref['cells'][i]) ** 0.5
+            assert got['populationLo'][i] - slack <= ref['population'][i] <= got['populationHi'][i] + slack, \
+                f'{key} @ {d} m: population {ref["population"][i]} outside replay range [{got["populationLo"][i]:.1f}, {got["populationHi"][i]:.1f}] +/- {slack:.1f}'
             worst = max(worst, abs(ref['population'][i] - got['population'][i]) / max(ref['population'][i], 1.0))
     return worst
 
