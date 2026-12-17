@@ -15,7 +15,7 @@ on:
         description: 'Cities built per job'
         default: '1'
       reuse_run:
-        description: 'Optional run id of an earlier build whose city artifacts are merged in (use cities=none to only assemble and publish)'
+        description: 'Optional run ids (space separated; later ones win) of earlier builds whose city artifacts are merged in (use cities=none to only assemble and publish)'
         default: ''
       diag:
         description: 'Print a per-cell comparison of the reference and the decoded files for every city'
@@ -160,6 +160,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      actions: read
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -173,15 +174,17 @@ jobs:
           cache: npm
       - run: pip install -r pipeline/requirements.txt
       - run: npm ci
-      - name: Artifacts of an earlier run
+      - name: Artifacts of earlier runs
         if: ${{ inputs.reuse_run != '' }}
-        uses: actions/download-artifact@v4
-        with:
-          pattern: reach-*
-          path: parts
-          merge-multiple: true
-          run-id: ${{ inputs.reuse_run }}
-          github-token: ${{ github.token }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p parts
+          for id in ${{ inputs.reuse_run }}; do
+            gh run download "$id" --repo "${{ github.repository }}" --pattern 'reach-*' --dir "earlier/$id"
+            for d in earlier/"$id"/reach-*; do cp -r "$d"/. parts/; done
+          done
+          ls parts/reach/v${{ inputs.version }} | wc -l
       - name: Artifacts of this run
         if: ${{ needs.plan.outputs.count != '0' }}
         uses: actions/download-artifact@v4
