@@ -54,10 +54,18 @@ jobs:
           archive=$(sed -n 's/^  DATA_ARCHIVE_NAME: *//p' .github/workflows/deploy.yml)
           echo "Using $archive from release $tag"
           mkdir -p public
-          gh release download "$tag" --repo "${{ github.repository }}" --pattern "$archive" --output - \
-            | tar -x -C public --wildcards --exclude='*/._*' \
-                'data/summary.json' 'data/schedules/*' 'data/analysis/*'
-          test -f public/data/summary.json
+          if gh release download "$tag" --repo "${{ github.repository }}" --pattern "$archive" --output - \
+              | tar -x -C public --wildcards --exclude='*/._*' \
+                  'data/summary.json' 'data/schedules/*' 'data/analysis/*' \
+             && test -f public/data/summary.json; then
+            echo "Test data loaded."
+          else
+            # A release asset can be left half-uploaded (state "starter", HTTP 404). Do not hide
+            # that: annotate the run and let the data-dependent tests report themselves as skipped.
+            echo "::warning title=Test data unavailable::Release $tag asset $archive could not be downloaded; tests that read real generated data are skipped."
+            rm -rf public/data
+            echo "TR_DATA_UNAVAILABLE=1" >> "$GITHUB_ENV"
+          fi
 
       - name: Run Node tests
         run: npm test

@@ -44,7 +44,7 @@ test('hash round-trip: corridor flag persists, old links stay strict', () => {
   assert.equal(decodeCorridor(null), false);
   assert.equal(decodeCorridor('not json'), false);
 });
-test('real schedule files expose consistent corridor sets (supersets of strict)', () => {
+(process.env.TR_DATA_UNAVAILABLE === '1' ? test.skip : test)('real schedule files expose consistent corridor sets (supersets of strict)', () => {
   for (const city of ['utrecht', 'amsterdam']) {
     const s = JSON.parse(readFileSync(new URL(`../public/data/schedules/${city}.json`, import.meta.url), 'utf8'));
     assert.equal(corridorAvailable(s), true);
