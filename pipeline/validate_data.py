@@ -22,9 +22,10 @@ DATA = ROOT / 'public' / 'data'
 def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument('--baseline', type=Path)
+    p.add_argument('--cities', help='space separated ids to check (default: all of cities.json)')
     p.add_argument('--max-mb', type=float, default=950)
     a = p.parse_args()
-    cfg = [c['id'] for c in json.loads((ROOT / 'cities.json').read_text())]
+    cfg = a.cities.split() if a.cities else [c['id'] for c in json.loads((ROOT / 'cities.json').read_text())]
     summary = json.loads((DATA / 'summary.json').read_text(encoding='utf-8'))['cities']
     bad = []
     for cid in cfg:
@@ -48,7 +49,7 @@ def main() -> None:
         old = json.loads(a.baseline.read_text(encoding='utf-8'))['cities']
         shared = [c for c in old if c in summary]
         print(f'baseline: {len(old)} cities, {len(shared)} shared, {len([c for c in summary if c not in old])} new')
-        if len(summary) < len(old):
+        if not a.cities and len(summary) < len(old):
             bad.append(f'fewer cities than the baseline ({len(summary)} < {len(old)}): {sorted(set(old) - set(summary))}')
         moved = []
         for c in shared:

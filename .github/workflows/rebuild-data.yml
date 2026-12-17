@@ -158,9 +158,12 @@ jobs:
           pattern: chunk-*
           path: parts
       - name: Assemble public/data
+        env:
+          # a trial run over a few cities checks only those; "all" checks every city in cities.json
+          ONLY: ${{ inputs.cities != 'all' && inputs.cities || '' }}
         run: |
           ls parts | head -300
-          python pipeline/assemble_data.py parts
+          python pipeline/assemble_data.py parts ${ONLY:+--cities "$ONLY"}
           rm -rf parts
           python pipeline/build_analysis.py --manifest-only
       - name: Frequent-service schedules (GTFS feeds named in pipeline/gtfs_sources.json)
@@ -183,12 +186,13 @@ jobs:
           mkdir -p /tmp/base
           gh release download data-v2 --repo "${{ github.repository }}" --pattern transit-reach-data.tar --output - | tar -x -C /tmp/base data/summary.json || echo "baseline unavailable"
           if [ -f /tmp/base/data/summary.json ]; then
-            python pipeline/validate_data.py --baseline /tmp/base/data/summary.json
+            python pipeline/validate_data.py --baseline /tmp/base/data/summary.json ${ONLY:+--cities "$ONLY"}
           else
-            python pipeline/validate_data.py
+            python pipeline/validate_data.py ${ONLY:+--cities "$ONLY"}
           fi
         env:
           GH_TOKEN: ${{ github.token }}
+          ONLY: ${{ inputs.cities != 'all' && inputs.cities || '' }}
       - name: Pack
         run: |
           du -sm public/data
