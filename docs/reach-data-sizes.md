@@ -2,11 +2,11 @@
 
 Measured on `reach-data-v1` (29 Atlas cities, release assets `reach-data-v1.tar`, `reach-engine.js`, `SHA256SUMS`, `MANIFEST-SHA256SUMS`, `index.json`; spec in [reach-data.md](reach-data.md)).
 
-"Raw" is what GitHub Pages stores and counts against its 1 GB limit; "gzip" is what a browser downloads (Pages gzips text and `application/octet-stream` responses).
+"Raw" is what GitHub Pages stores and counts against its 1 GB limit; "gzip" is the size after gzip -9 of each file; GitHub Pages compresses text and JSON responses, but it is not guaranteed to compress `.bin` files, so plan for the raw figure for `walk.bin` and `pop.bin` unless a measurement on the live site shows otherwise.
 
 * all 29 cities: **89.1 MB raw, 60.2 MB gzip** (the release tar is 89.2 MB)
 * per city: mean 3.07 MB raw / 2.08 MB gzip, median 2.57 MB raw, largest new-york 6.3 MB, smallest san-francisco 1.0 MB
-* one city is fetched on demand (stations + lines + walk + pop); a large city is 4-6 MB raw, 3-4 MB gzip
+* one city is fetched on demand (stations + lines + walk + pop); a large city is 4-6 MB raw (3-4 MB if compressed)
 
 ## By file
 
