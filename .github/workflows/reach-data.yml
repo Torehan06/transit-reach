@@ -17,6 +17,10 @@ on:
       reuse_run:
         description: 'Optional run id of an earlier build whose city artifacts are merged in (use cities=none to only assemble and publish)'
         default: ''
+      diag:
+        description: 'Print a per-cell comparison of the reference and the decoded files for every city'
+        type: boolean
+        default: false
       publish:
         description: 'Publish the release reach-data-v<version> (a version is immutable: refuses if the tag exists)'
         type: boolean
@@ -116,6 +120,8 @@ jobs:
           name: ghsl-tiles
           path: cache/ghsl
       - name: Build
+        env:
+          REACH_DIAG: ${{ inputs.diag && '1' || '' }}
         run: python pipeline/build_reach_data.py --out out --version "${{ inputs.version }}" --cleanup ${{ matrix.cities }}
       - uses: actions/upload-artifact@v4
         with:

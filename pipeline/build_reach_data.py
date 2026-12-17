@@ -11,10 +11,12 @@ distance computation on the decoded graph and compares with the curves of the Tr
 """
 from __future__ import annotations
 
+import os
 import argparse
 import datetime
 import hashlib
 import json
+import os
 import shutil
 import sys
 from pathlib import Path
@@ -107,6 +109,30 @@ def compare_check(check: Dict[str, Any], replay: Dict[str, Any]) -> float:
     return worst
 
 
+def diagnose_cells(routing, cnode, csnap, cpop, cnode_stored, walk, stations_rows, tag: str) -> None:
+    """Per-cell comparison of the reference distances (the router, float32) with the distances replayed from the
+    decoded files; prints every disagreement larger than the boundary tolerance (used when a check fails)."""
+    from validate_analysis import mode_node_distances
+    g = {'n': walk['n'], 'ea': walk['ea'], 'eb': walk['eb'], 'ew': walk['ew'], 'stations': [[s[0], s[2], s[6]] for s in stations_rows]}
+    ok = cnode >= 0
+    snap_q = np.rint(csnap * 100) / 100
+    for m in sorted({s[2] for s in stations_rows}, key=MODES.index):
+        ref_nd = routing.dist_by_mode.get(m)
+        got_nd = mode_node_distances(g, m)
+        if ref_nd is None or got_nd is None:
+            continue
+        ref = np.full(len(cnode), np.inf); got = np.full(len(cnode), np.inf)
+        ref[ok] = ref_nd[cnode[ok]].astype(np.float32) + csnap[ok].astype(np.float32)
+        got[ok] = got_nd[cnode_stored[ok]] + snap_q[ok]
+        both = np.isfinite(ref) & np.isfinite(got)
+        diff = np.where(both, np.abs(ref - got), np.where(np.isfinite(ref) != np.isfinite(got), np.inf, 0.0))
+        bad = np.flatnonzero((diff > BOUNDARY_TOL_M) & ((np.minimum(ref, got) <= 2000)))
+        print(f'  [diag] {tag} mode {m}: {len(bad)} cells with |reference - replay| > {BOUNDARY_TOL_M} m (of {int(ok.sum())}); '
+              f'max finite diff {float(diff[both].max()) if both.any() else 0:.4f} m', flush=True)
+        for i in bad[np.argsort(-cpop[bad])][:12]:
+            print(f'    cell {i}: pop {cpop[i]:.3f} ref {ref[i]:.3f} m replay {got[i]:.3f} m snap {csnap[i]:.3f} node {cnode[i]} -> {cnode_stored[i]}', flush=True)
+
+
 def build_city(city: Dict[str, Any], out_dir: Path, version: int, built: str, cleanup: bool = False) -> Dict[str, Any]:
     import pyproj
     from build_analysis import pbf_source_url, sha256_file, cleanup_pbf
@@ -171,7 +197,13 @@ def build_city(city: Dict[str, Any], out_dir: Path, version: int, built: str, cl
     check = reference_check(result)
     walk = decode_walk(walk_bytes)
     pop = decode_pop(pop_bytes)
-    worst = compare_check(check, replay_coverage(walk, pop, stations_rows))
+    if os.environ.get('REACH_DIAG'):
+        diagnose_cells(routing, cnode, csnap, cpop, cnode_stored, walk, stations_rows, cid)
+    try:
+        worst = compare_check(check, replay_coverage(walk, pop, stations_rows))
+    except AssertionError:
+        diagnose_cells(routing, cnode, csnap, cpop, cnode_stored, walk, stations_rows, cid)
+        raise
     print(f'  [reach] {cid}: decoded files reproduce the Transit Reach curves (worst relative population error {worst:.2e})', flush=True)
 
     city_dir = out_dir / 'reach' / f'v{version}' / cid
