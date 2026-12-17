@@ -5,7 +5,8 @@ import { CompareModal } from './compare';
 import { AnalysisUI } from './analysis-ui';
 import { cityLabel, fillCitySelect } from './regions';
 import { ReachChart } from './reach';
-import { DETOUR_FACTOR, Scenario, decodeSketch } from './scenario';
+import { WhatIf } from './whatif';
+import { decodeSketch, decodeState, stateFromSketch, WhatIfState } from './whatif-model';
 import { CircleTool } from './circle';
 import { NresEntry, loadNres, nresFor, nresPct } from './nres';
 import { drawBarriers, findBarriers, renderBarriers } from './barriers';
@@ -18,6 +19,7 @@ import {
   computeCityCoverage,
   formatMinutes,
   medianWalkM,
+  DETOUR_FACTOR,
   formatArea,
   formatCompactPop,
   formatDistance,
@@ -41,7 +43,7 @@ let manifest: SummaryManifest;
 let transitMap: TransitMap;
 let compareModal: CompareModal;
 let reachChart: ReachChart;
-let scenario: Scenario;
+let scenario: WhatIf;
 let networkAnalysis: AnalysisUI;
 let circleTool: CircleTool;
 const stationCache = new Map<string, StationRecord[]>();
@@ -192,8 +194,11 @@ function parseHashState(): void {
   pendingStreetMode = params.get('s') === 'r' ? 'reach' : 'time';
   const cmp = params.get('cmp');
   pendingOverlays = cmp ? cmp.split('.').filter((id) => manifest.cities[id]).slice(0, 3) : [];
+  // wi= is the what-if editor; sk= is the older "Sketch a line" link, converted into the same editor state
+  const wi = params.get('wi');
   const sk = params.get('sk');
-  pendingSketch = sk ? decodeSketch(sk) : null;
+  const skDecoded = sk ? decodeSketch(sk) : null;
+  pendingSketch = (wi ? decodeState(wi) : null) ?? (skDecoded ? stateFromSketch(skDecoded) : null);
   networkAnalysis?.restore(params.get('analysis'));
   const cp = params.get('c');
   pendingCircle = cp ? CircleTool.parse(cp) : null;
@@ -202,7 +207,7 @@ function parseHashState(): void {
 let pendingCircle: { center: [number, number]; radius: number } | null = null;
 let pendingStreetMode: StreetMode = 'time';
 let pendingArea: 'city' | 'urban' = 'city';
-let pendingSketch: { vertices: [number, number][]; spacing: number } | null = null;
+let pendingSketch: WhatIfState | null = null;
 
 let pendingOverlays: string[] = [];
 
@@ -215,8 +220,8 @@ function syncHashState(): void {
   if (reachChart?.overlays.length) params.set('cmp', reachChart.overlays.join('.'));
   if (state.area === 'urban') params.set('a', 'u');
   if (streetMode === 'reach') params.set('s', 'r');
-  const sk = scenario?.shareParam();
-  if (sk) params.set('sk', sk);
+  const wi = scenario?.shareParam();
+  if (wi) params.set('wi', wi);
   const analysis = networkAnalysis?.shareParam();
   if (analysis) params.set('analysis', analysis);
   const cp = circleTool?.shareParam();
@@ -423,13 +428,7 @@ function updateAnalysis(): void {
   const city = statsCity();
   reachChart?.update({ cityId: state.cityId, enabledModes: state.enabledModes, distanceM: state.distanceM, unit: state.unit });
   circleTool?.update({ modes: [...state.enabledModes], distanceM: state.distanceM, unit: state.unit });
-  scenario?.update({
-    modes: [...state.enabledModes],
-    distanceM: state.distanceM,
-    unit: state.unit,
-    cityPop: city.ghsl_pop,
-    cityName: city.name,
-  });
+  scenario?.update({ cityId: state.cityId, cityName: city.name });
 }
 
 function onSettingsChanged(): void {
@@ -673,7 +672,7 @@ async function bootstrap(): Promise<void> {
       const sk = pendingSketch;
       if (sk) {
         pendingSketch = null;
-        transitMap.map.once('idle', () => scenario.load(sk.vertices, sk.spacing));
+        transitMap.map.once('idle', () => scenario.load(sk));
       }
     },
     onZoom: (z) => updateLegendZoom(z),
@@ -700,7 +699,7 @@ async function bootstrap(): Promise<void> {
     () => syncHashState()
   );
 
-  scenario = new Scenario(transitMap, (active) => {
+  scenario = new WhatIf(transitMap, (active) => {
     if (active) networkAnalysis?.stopDrawing();
     document.body.classList.toggle('scenario-active', active);
     if (active && circleTool.isActive()) circleTool.stop();

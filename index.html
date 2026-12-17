@@ -220,21 +220,35 @@
         </div>
       </div>
 
-      <!-- Sketch-a-line scenario -->
-      <button id="scenario-btn" class="scenario-btn" type="button" aria-label="Sketch a new line">
+      <!-- What-if transit editor (was "Sketch a line") -->
+      <button id="scenario-btn" class="scenario-btn" type="button" aria-label="What-if: draw a new line and stations">
         <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 15 L8 9 L12 12 L17 5"/><circle cx="3" cy="15" r="1.6" fill="currentColor"/><circle cx="17" cy="5" r="1.6" fill="currentColor"/></svg>
-        <span>Sketch a line</span>
+        <span>What if: new line</span>
       </button>
-      <div id="scenario-card" class="scenario-card hidden" role="status" aria-live="polite">
+      <div id="scenario-card" class="scenario-card whatif-card hidden" role="region" aria-label="What-if transit editor" aria-live="polite">
         <div class="scenario-top">
-          <span class="scenario-title">Sketch a line</span>
-          <div class="seg-toggle" role="group" aria-label="Station spacing">
-            <button type="button" class="seg-btn" data-spacing="400">400 m</button>
-            <button type="button" class="seg-btn active" data-spacing="800">800 m</button>
-            <button type="button" class="seg-btn" data-spacing="1600">1.6 km</button>
+          <span class="scenario-title">What if&hellip;</span>
+          <div class="seg-toggle" role="group" aria-label="Tool">
+            <button type="button" class="seg-btn active" data-tool="line">Line</button>
+            <button type="button" class="seg-btn" data-tool="station">Station</button>
+            <button type="button" class="seg-btn" data-tool="origin">From</button>
           </div>
         </div>
+        <div id="wi-modes" class="wi-modes" role="group" aria-label="Mode of the new line and stations"></div>
+        <p id="wi-hint" class="scenario-hint"></p>
+        <div id="wi-selbar" class="wi-selbar hidden">
+          <span>Station selected</span>
+          <button id="wi-delete" class="text-btn strong" type="button">Delete station</button>
+        </div>
         <div id="scenario-body" class="scenario-body"></div>
+        <details class="wi-assume">
+          <summary>Assumed speed and headway</summary>
+          <div class="wi-assume-row">
+            <label>Speed <input id="wi-speed" type="number" inputmode="decimal" min="1" max="400" step="1" placeholder="" /> km/h</label>
+            <label>Headway <input id="wi-headway" type="number" inputmode="decimal" min="1" max="400" step="0.5" placeholder="" /> min</label>
+          </div>
+          <p class="scenario-note">Blank uses the dataset's model for the mode (shown greyed). Only the 30-minute figure depends on these.</p>
+        </details>
         <div class="scenario-actions">
           <button id="scenario-undo" class="text-btn" type="button">Undo</button>
           <button id="scenario-clear" class="text-btn" type="button">Clear</button>
