@@ -37,6 +37,7 @@ jobs:
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
       count: ${{ steps.plan.outputs.count }}
+      all: ${{ steps.plan.outputs.all }}
     steps:
       - uses: actions/checkout@v4
       - id: plan
@@ -64,12 +65,38 @@ jobs:
           chunks = [sel[i:i + k] for i in range(0, len(sel), k)]
           assert len(chunks) <= 250, len(chunks)
           inc = [{'cities': ' '.join(c), 'name': f'{i:03d}-{c[0]}'} for i, c in enumerate(chunks)] or [{'cities': '', 'name': 'none'}]
-          open(os.environ['GITHUB_OUTPUT'], 'a').write('matrix=' + json.dumps({'include': inc}) + '\ncount=' + str(len(chunks)) + '\n')
+          open(os.environ['GITHUB_OUTPUT'], 'a').write('matrix=' + json.dumps({'include': inc}) + '\ncount=' + str(len(chunks)) + '\nall=' + ' '.join(sel) + '\n')
           print(len(sel), 'cities in', len(chunks), 'jobs')
           PY
 
-  build:
+  # The JRC population-tile server times out when dozens of jobs fetch at once: fetch every tile once, in sequence,
+  # and hand them to the build jobs as an artifact (each job still fetches any tile this misses).
+  ghsl:
     needs: plan
+    if: ${{ needs.plan.outputs.count != '0' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: pipeline/requirements.txt
+      - run: pip install -r pipeline/requirements.txt
+      - name: Download tiles
+        env:
+          CITIES: ${{ needs.plan.outputs.all }}
+        run: python pipeline/ghsl_tiles.py --out cache/ghsl $CITIES
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ghsl-tiles
+          path: cache/ghsl
+          retention-days: 2
+          compression-level: 0
+
+  build:
+    needs: [plan, ghsl]
     if: ${{ needs.plan.outputs.count != '0' }}
     runs-on: ubuntu-latest
     timeout-minutes: 340
@@ -108,7 +135,11 @@ jobs:
           "$HOME/tippecanoe-bin/bin/tippecanoe" --version 2>&1 | head -1
           osmium --version | head -1
       - run: pip install -r pipeline/requirements.txt
-      - name: Population tiles (fetched with retries before the build)
+      - uses: actions/download-artifact@v4
+        with:
+          name: ghsl-tiles
+          path: cache/ghsl
+      - name: Population tiles missing from the shared set
         run: python pipeline/ghsl_tiles.py --out cache/ghsl ${{ matrix.cities }}
       - name: Raw OSM extracts (curl over IPv4 with retries; the build downloads whatever this misses)
         env:
@@ -152,9 +183,9 @@ jobs:
           compression-level: 0
 
   assemble:
-    needs: [plan, build]
+    needs: [plan, ghsl, build]
     # Never assemble a dataset with a failed chunk: re-run the failed jobs, then this one follows.
-    if: ${{ always() && needs.plan.result == 'success' && (needs.build.result == 'success' || needs.build.result == 'skipped') }}
+    if: ${{ always() && needs.plan.result == 'success' && (needs.ghsl.result == 'success' || needs.ghsl.result == 'skipped') && (needs.build.result == 'success' || needs.build.result == 'skipped') }}
     runs-on: ubuntu-latest
     timeout-minutes: 340
     steps:
