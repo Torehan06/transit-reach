@@ -93,14 +93,16 @@ def decode_walk(raw: bytes) -> Dict[str, Any]:
 def encode_pop(node: np.ndarray, snap_m: np.ndarray, pop: np.ndarray) -> bytes:
     """node: stored node index per cell (-1 = not snapped); cells are sorted by node here.
 
-    Residents are stored losslessly as the float32 values GHSL publishes (byte planes, little-endian): rounding them
+    Residents are stored at GHSL's own precision, float32 (byte planes, little-endian): rounding them
     to a fixed step was biased because a fifth of the cells hold a few thousandths of a resident."""
     node = np.asarray(node, dtype=np.int64)
     order = np.argsort(node, kind='stable')
     cn = node[order] + 1
     snap = np.where(cn > 0, np.rint(np.asarray(snap_m, dtype=np.float64)[order] * SNAP_SCALE), 0).astype(np.int64)
     f32 = np.asarray(pop, dtype=np.float64)[order].astype(np.float32)
-    assert np.array_equal(f32.astype(np.float64), np.asarray(pop, dtype=np.float64)[order]), 'cell population is not a float32 value'
+    exact = np.asarray(pop, dtype=np.float64)[order]
+    # GHSL tiles are float32, so this is normally exact; anything finer than float32 (relative 6e-8) is not worth storing
+    assert np.all(np.abs(f32.astype(np.float64) - exact) <= 1e-6 * np.abs(exact) + 1e-12), 'cell population is not representable as float32'
     bits = f32.view('<u4')
     planes = b''.join(((bits >> (8 * k)) & 0xFF).astype(np.uint8).tobytes() for k in range(4))
     header = {'v': 2, 'cells': int(len(cn)), 'cellAreaKm2': CELL_AREA_KM2, 'snapScale': SNAP_SCALE,
