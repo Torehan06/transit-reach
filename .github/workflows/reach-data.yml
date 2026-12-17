@@ -86,6 +86,19 @@ jobs:
             curl -6 -sS -o /dev/null -I -m 15 -w "ipv6 %{http_code}\n" https://$h/ || true
           done
           ip addr | head -20; ip -6 route | head
+          python - <<'PY'
+          import socket, requests
+          print(socket.getaddrinfo('download.geofabrik.de', 443, proto=socket.IPPROTO_TCP))
+          for fam in (socket.AF_INET, socket.AF_INET6):
+              try:
+                  s = socket.socket(fam); s.settimeout(10)
+                  s.connect(('download.geofabrik.de', 443)); print('connect ok', fam); s.close()
+              except Exception as e: print('connect fail', fam, e)
+          for url in ('https://download.geofabrik.de/europe/netherlands/zuid-holland-latest.osm.pbf', 'https://github.com'):
+              try:
+                  r = requests.head(url, timeout=30, allow_redirects=True); print(url, r.status_code, r.headers.get('content-length'))
+              except Exception as e: print('requests fail', url, repr(e)[:300])
+          PY
       - name: Build
         run: python pipeline/build_reach_data.py --out out --version "${{ inputs.version }}" --cleanup ${{ matrix.cities }}
       - uses: actions/upload-artifact@v4
