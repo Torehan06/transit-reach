@@ -148,3 +148,6 @@ export function medianWalkM(city: CitySummary, enabledModes: Set<ModeCode>, buck
 export function formatMinutes(meters: number): string {
   return `${Math.max(1, Math.round(meters / WALK_SPEED_M_PER_MIN))} min`;
 }
+
+/** Typical walking detour (network distance / straight line) used where only a straight-line distance exists. */
+export const DETOUR_FACTOR = 1.3;

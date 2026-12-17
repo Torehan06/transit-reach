@@ -1960,3 +1960,206 @@ body.area-urban .mobile-kpis {
   /* Float "Done drawing" above the sheet and its handle, centred, instead of on top of them. */
   .analysis-done-floating { top: auto; right: auto; left: 50%; transform: translateX(-50%); bottom: calc(var(--sheet-h, 150px) + 72px); min-height: 44px; }
 }
+
+/* ── What-if transit editor ── */
+.whatif-card {
+  width: 360px;
+  max-height: calc(100vh - 150px);
+  overflow-y: auto;
+}
+
+.wi-modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 8px;
+}
+
+.wi-mode {
+  font: inherit;
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  background: transparent;
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.18));
+  border-left: 4px solid var(--c);
+  border-radius: 6px;
+  padding: 3px 7px;
+  cursor: pointer;
+}
+
+.wi-mode.active {
+  color: var(--text, #f1f5f9);
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.wi-selbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 6px;
+  font-size: 0.74rem;
+  color: var(--text-muted);
+}
+
+.wi-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.76rem;
+}
+
+.wi-table th,
+.wi-table td {
+  padding: 4px 4px;
+  text-align: right;
+  font-weight: 600;
+  vertical-align: top;
+}
+
+.wi-table thead th {
+  font-size: 0.66rem;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.wi-table tbody th {
+  text-align: left;
+  font-weight: 700;
+}
+
+.wi-table th small,
+.wi-delta small {
+  display: block;
+  font-weight: 500;
+  font-size: 0.64rem;
+  color: var(--text-dim);
+}
+
+.wi-delta {
+  white-space: nowrap;
+}
+
+.wi-up {
+  color: var(--amber);
+  font-weight: 800;
+}
+
+.wi-down {
+  color: #f87171;
+  font-weight: 800;
+}
+
+.wi-warn {
+  margin-top: 4px;
+  color: var(--amber);
+}
+
+.wi-err {
+  color: #f87171;
+}
+
+.wi-assume {
+  margin-top: 8px;
+  font-size: 0.74rem;
+  color: var(--text-muted);
+}
+
+.wi-assume summary {
+  cursor: pointer;
+}
+
+.wi-assume-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin-top: 6px;
+}
+
+.wi-assume input {
+  width: 4.2em;
+  font: inherit;
+  color: var(--text, #f1f5f9);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 5px;
+  padding: 3px 5px;
+}
+
+.wi-mk {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #0b0f17;
+  border: 3px solid var(--c, #f472b6);
+  box-sizing: border-box;
+  cursor: grab;
+  touch-action: none;
+}
+
+.wi-mk.wi-extra {
+  border-radius: 3px;
+  transform: rotate(45deg);
+}
+
+.wi-mk.wi-ix {
+  background: #fff;
+}
+
+.wi-mk.wi-sel {
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.85);
+}
+
+.wi-mk.wi-from {
+  width: 22px;
+  height: 22px;
+  border-color: #38bdf8;
+  background: rgba(56, 189, 248, 0.35);
+}
+
+.wi-mk.wi-from::after {
+  content: 'From';
+  position: absolute;
+  left: 26px;
+  top: 2px;
+  font-size: 0.64rem;
+  font-weight: 800;
+  color: #7dd3fc;
+  text-shadow: 0 0 3px #000;
+}
+
+@media (max-width: 767px) {
+  .whatif-card {
+    width: auto;
+    max-height: 62vh;
+  }
+
+  .wi-mk {
+    width: 24px;
+    height: 24px;
+  }
+}
+
+.scenario-btn.hidden {
+  display: none;
+}
+
+.wi-method {
+  margin-top: 4px;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+.wi-method summary {
+  cursor: pointer;
+}
+
+.wi-label {
+  margin-top: 8px;
+}
+
+@media (max-width: 767px) {
+  .whatif-card {
+    max-height: 44vh;
+  }
+}
