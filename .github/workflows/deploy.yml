@@ -41,6 +41,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # Never publish a site without its data: fail early, with the reason, if the pinned release lost its asset.
+          if ! gh api "repos/${{ github.repository }}/releases/tags/$DATA_RELEASE_TAG" --jq '.assets[].name' | grep -qx "$DATA_ARCHIVE_NAME"; then
+            echo "::error title=City data missing::Release $DATA_RELEASE_TAG has no asset $DATA_ARCHIVE_NAME (assets: $(gh api "repos/${{ github.repository }}/releases/tags/$DATA_RELEASE_TAG" --jq '[.assets[].name]|join(",")')). Rebuild it with the 'Rebuild city data' workflow, then point DATA_RELEASE_TAG at the new release."
+            exit 1
+          fi
           gh release download "$DATA_RELEASE_TAG" \
             --repo "${{ github.repository }}" \
             --pattern "$DATA_ARCHIVE_NAME" \
