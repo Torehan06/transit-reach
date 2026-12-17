@@ -5,6 +5,7 @@ from __future__ import annotations
 import io
 import json
 import math
+import time
 import zipfile
 from dataclasses import dataclass
 from pathlib import Path
@@ -77,16 +78,27 @@ def _ensure_ghsl_tile(row: int, col: int, cache_dir: Path) -> Optional[Path]:
 
     url = GHSL_URL_TEMPLATE.format(row=row, col=col)
     print(f"  Downloading GHSL tile R{row}_C{col}...")
-    resp = requests.get(url, stream=True, timeout=120)
-    if resp.status_code == 404:
-        return None
-    resp.raise_for_status()
-
     tmp_path = zip_path.with_suffix(".zip.part")
-    with open(tmp_path, "wb") as f:
-        for chunk in resp.iter_content(chunk_size=1 << 20):
-            if chunk:
-                f.write(chunk)
+    # The JRC server is slow under parallel load and sometimes resets long transfers: retry the whole tile.
+    for attempt in range(6):
+        try:
+            resp = requests.get(url, stream=True, timeout=(30, 300))
+            if resp.status_code == 404:
+                return None
+            if resp.status_code >= 500:
+                raise requests.HTTPError(f"HTTP {resp.status_code}")
+            resp.raise_for_status()
+            with open(tmp_path, "wb") as f:
+                for chunk in resp.iter_content(chunk_size=1 << 20):
+                    if chunk:
+                        f.write(chunk)
+            break
+        except requests.RequestException as exc:
+            if attempt == 5:
+                raise
+            wait = 30 * (attempt + 1)
+            print(f"  GHSL tile R{row}_C{col}: {type(exc).__name__}, retrying in {wait}s")
+            time.sleep(wait)
     tmp_path.rename(zip_path)
     return zip_path
 
