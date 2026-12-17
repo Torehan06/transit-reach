@@ -67,5 +67,8 @@ jobs:
             echo "TR_DATA_UNAVAILABLE=1" >> "$GITHUB_ENV"
           fi
 
+      - name: Build and type-check the reach engine
+        run: npm run build:engine
+
       - name: Run Node tests
         run: npm test

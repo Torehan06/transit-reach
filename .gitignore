@@ -21,3 +21,6 @@ public/data/
 *.tar.gz
 *.geojson
 *.geojsonseq
+
+# Built engine bundle
+packages/reach-engine/dist/
