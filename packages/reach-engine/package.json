@@ -1,0 +1,12 @@
+{
+  "name": "reach-engine",
+  "version": "1.0.0",
+  "description": "Walk + transit reach engine for the shared reach dataset (docs/reach-data.md). Dependency-free ES module.",
+  "private": true,
+  "type": "module",
+  "main": "dist/reach-engine.js",
+  "types": "dist/types/index.d.ts",
+  "scripts": {
+    "build": "node build.mjs"
+  }
+}
