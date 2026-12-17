@@ -109,11 +109,12 @@ def compare_check(check: Dict[str, Any], replay: Dict[str, Any]) -> float:
     return worst
 
 
-def diagnose_cells(routing, cnode, csnap, cpop, cnode_stored, walk, stations_rows, tag: str) -> None:
+def diagnose_cells(routing, cnode, csnap, cpop, cnode_stored, walk, stations_rows, tag: str, check_ref=None) -> None:
     """Per-cell comparison of the reference distances (the router, float32) with the distances replayed from the
     decoded files; prints every disagreement larger than the boundary tolerance (used when a check fails)."""
     from validate_analysis import mode_node_distances
     g = {'n': walk['n'], 'ea': walk['ea'], 'eb': walk['eb'], 'ew': walk['ew'], 'stations': [[s[0], s[2], s[6]] for s in stations_rows]}
+    check_ref = (check_ref or {}).get('byModes', {})
     ok = cnode >= 0
     snap_q = np.rint(csnap * 100) / 100
     for m in sorted({s[2] for s in stations_rows}, key=MODES.index):
@@ -129,6 +130,14 @@ def diagnose_cells(routing, cnode, csnap, cpop, cnode_stored, walk, stations_row
         bad = np.flatnonzero((diff > BOUNDARY_TOL_M) & ((np.minimum(ref, got) <= 2000)))
         print(f'  [diag] {tag} mode {m}: {len(bad)} cells with |reference - replay| > {BOUNDARY_TOL_M} m (of {int(ok.sum())}); '
               f'max finite diff {float(diff[both].max()) if both.any() else 0:.4f} m', flush=True)
+        if m in check_ref:
+            qpop = np.rint(cpop * 100) / 100
+            for i, d in enumerate(CHECK_DISTANCES_M):
+                sel = ref <= d
+                ex, qu = float(cpop[sel].sum()), float(qpop[sel].sum())
+                if abs(ex - check_ref[m]['population'][i]) > 1.5 or abs(qu - ex) > 0.5:
+                    print(f'    [pop] mode {m} @ {d} m: cells {int(sel.sum())} exact sum {ex:.3f} quantised sum {qu:.3f} reference {check_ref[m]["population"][i]} '
+                          f'(min/max cell {cpop[sel].min():.4f}/{cpop[sel].max():.1f}, cells < 0.005: {int((cpop[sel] < 0.005).sum())})', flush=True)
         for i in bad[np.argsort(-cpop[bad])][:12]:
             print(f'    cell {i}: pop {cpop[i]:.3f} ref {ref[i]:.3f} m replay {got[i]:.3f} m snap {csnap[i]:.3f} node {cnode[i]} -> {cnode_stored[i]}', flush=True)
 
@@ -198,11 +207,11 @@ def build_city(city: Dict[str, Any], out_dir: Path, version: int, built: str, cl
     walk = decode_walk(walk_bytes)
     pop = decode_pop(pop_bytes)
     if os.environ.get('REACH_DIAG'):
-        diagnose_cells(routing, cnode, csnap, cpop, cnode_stored, walk, stations_rows, cid)
+        diagnose_cells(routing, cnode, csnap, cpop, cnode_stored, walk, stations_rows, cid, check)
     try:
         worst = compare_check(check, replay_coverage(walk, pop, stations_rows))
     except AssertionError:
-        diagnose_cells(routing, cnode, csnap, cpop, cnode_stored, walk, stations_rows, cid)
+        diagnose_cells(routing, cnode, csnap, cpop, cnode_stored, walk, stations_rows, cid, check)
         raise
     print(f'  [reach] {cid}: decoded files reproduce the Transit Reach curves (worst relative population error {worst:.2e})', flush=True)
 
