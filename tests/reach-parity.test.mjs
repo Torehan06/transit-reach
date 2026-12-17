@@ -21,19 +21,22 @@ function loadFrom(dir, id) {
   return parseCity({ id, stations: json(dir, 'stations.json'), lines: json(dir, 'lines.json'), walk: read(dir, 'walk.bin'), pop: read(dir, 'pop.bin') });
 }
 
-/** Compare the engine with a manifest.check; returns the worst relative population error. */
-function checkCity(city, check, { cellTol, popRel }) {
+/**
+ * Compare the engine with a manifest.check; returns the worst relative population error.
+ * The files quantise weights to 1 mm and snaps to 1 cm, so a cell within 5 cm of a threshold may fall either
+ * side: the reference must lie between the engine's values at (distance - 5 cm) and (distance + 5 cm).
+ */
+function checkCity(city, check) {
   let worst = 0;
   assert.ok(Math.abs(city.totalPopulation - check.totalPopulation) <= Math.max(1, check.totalPopulation * 1e-4), `total population ${city.totalPopulation} vs ${check.totalPopulation}`);
   assert.equal(city.cellCount, check.totalCells);
   for (const [modes, ref] of Object.entries(check.byModes)) {
+    const sel = { modes: [...modes] };
     check.distancesM.forEach((d, i) => {
-      const r = city.coverage({ modes: [...modes] }, d);
-      const dc = Math.abs(r.cells - ref.cells[i]);
-      assert.ok(dc <= Math.max(cellTol.abs, cellTol.rel * ref.cells[i]), `${modes} @ ${d} m: cells ${r.cells} vs ${ref.cells[i]}`);
-      const dp = Math.abs(r.population - ref.population[i]);
-      assert.ok(dp <= Math.max(2, popRel * ref.population[i]), `${modes} @ ${d} m: population ${r.population} vs ${ref.population[i]}`);
-      worst = Math.max(worst, dp / Math.max(1, ref.population[i]));
+      const lo = city.coverage(sel, d - 0.05), mid = city.coverage(sel, d), hi = city.coverage(sel, d + 0.05);
+      assert.ok(lo.cells <= ref.cells[i] && ref.cells[i] <= hi.cells, `${modes} @ ${d} m: cells ${ref.cells[i]} outside [${lo.cells}, ${hi.cells}]`);
+      assert.ok(lo.population - 1 <= ref.population[i] && ref.population[i] <= hi.population + 1, `${modes} @ ${d} m: population ${ref.population[i]} outside [${lo.population}, ${hi.population}]`);
+      worst = Math.max(worst, Math.abs(mid.population - ref.population[i]) / Math.max(1, ref.population[i]));
     });
   }
   return worst;
@@ -44,7 +47,7 @@ test('synthetic fixture: engine coverage equals scipy on the unencoded graph, fo
   const city = loadFrom(dir, 'synth');
   const manifest = json(dir, 'manifest.json');
   assert.ok(Object.keys(manifest.check.byModes).length >= 7);
-  const worst = checkCity(city, manifest.check, { cellTol: { abs: 0, rel: 0 }, popRel: 1e-9 });
+  const worst = checkCity(city, manifest.check);
   assert.ok(worst < 1e-9);
   // area is the cell count
   const r = city.coverage({ modes: ['m'] }, 800);
@@ -65,7 +68,7 @@ if (real) {
         const dir = join(root, entry.id);
         const city = loadFrom(dir, entry.id);
         const manifest = json(dir, 'manifest.json');
-        const worst = checkCity(city, manifest.check, { cellTol: { abs: 3, rel: 0.0002 }, popRel: 0.001 });
+        const worst = checkCity(city, manifest.check);
         console.log(`# ${entry.id}: ${Object.keys(manifest.check.byModes).length} mode sets x ${manifest.check.distancesM.length} distances, worst relative population error ${worst.toExponential(2)}`);
         if (summary?.[entry.id]) {
           const cur = summary[entry.id].pop_curves;
