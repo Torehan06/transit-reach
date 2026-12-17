@@ -35,7 +35,9 @@ function checkCity(city, check) {
     check.distancesM.forEach((d, i) => {
       const lo = city.coverage(sel, d - 0.05), mid = city.coverage(sel, d), hi = city.coverage(sel, d + 0.05);
       assert.ok(lo.cells <= ref.cells[i] && ref.cells[i] <= hi.cells, `${modes} @ ${d} m: cells ${ref.cells[i]} outside [${lo.cells}, ${hi.cells}]`);
-      assert.ok(lo.population - 1 <= ref.population[i] && ref.population[i] <= hi.population + 1, `${modes} @ ${d} m: population ${ref.population[i]} outside [${lo.population}, ${hi.population}]`);
+      // reference sums are whole residents and the files store 0.01-resident cells: 1 + 5 sigma of that rounding
+      const slack = 1 + 0.015 * Math.sqrt(ref.cells[i]);
+      assert.ok(lo.population - slack <= ref.population[i] && ref.population[i] <= hi.population + slack, `${modes} @ ${d} m: population ${ref.population[i]} outside [${lo.population}, ${hi.population}] +/- ${slack}`);
       worst = Math.max(worst, Math.abs(mid.population - ref.population[i]) / Math.max(1, ref.population[i]));
     });
   }
