@@ -1,0 +1,150 @@
+name: Build reach data
+
+# Builds the shared reach dataset (docs/reach-data.md) on GitHub Actions, one job per chunk of cities, verifies it
+# with the TypeScript engine and, when asked, publishes it as the release reach-data-v<version>.
+on:
+  workflow_dispatch:
+    inputs:
+      cities:
+        description: 'City ids separated by spaces, or "atlas" (the 29 Atlas cities), or "all"'
+        default: atlas
+      version:
+        description: 'Dataset version number (files go to reach/v<version>/)'
+        default: '1'
+      chunk:
+        description: 'Cities built per job'
+        default: '1'
+      publish:
+        description: 'Publish the release reach-data-v<version> (a version is immutable: refuses if the tag exists)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  ATLAS_CITIES: >-
+    ankara istanbul izmir bursa adana london new-york tokyo chicago boston washington-dc philadelphia
+    los-angeles san-francisco osaka almaty astana shymkent amsterdam paris berlin stockholm madrid barcelona
+    toronto sydney melbourne mexico-city milan
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: plan
+        env:
+          CITIES: ${{ inputs.cities }}
+          CHUNK: ${{ inputs.chunk }}
+        run: |
+          python3 - <<'PY'
+          import json, os
+          ids = [c['id'] for c in json.load(open('cities.json'))]
+          sel = os.environ['CITIES'].split()
+          if sel == ['all']:
+              sel = ids
+          elif sel == ['atlas']:
+              sel = os.environ['ATLAS_CITIES'].split()
+          missing = [c for c in sel if c not in ids]
+          assert not missing, f'unknown city ids: {missing}'
+          k = max(1, int(os.environ['CHUNK']))
+          chunks = [' '.join(sel[i:i + k]) for i in range(0, len(sel), k)]
+          assert 0 < len(chunks) <= 250, len(chunks)
+          open(os.environ['GITHUB_OUTPUT'], 'a').write('matrix=' + json.dumps({'include': [{'cities': c, 'name': c.replace(' ', '+')[:60]} for c in chunks]}) + '\n')
+          print(len(sel), 'cities in', len(chunks), 'jobs')
+          PY
+
+  build:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix: ${{ fromJson(needs.plan.outputs.matrix) }}
+    name: build ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: pipeline/requirements.txt
+      - name: System packages
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool
+      - name: Python dependencies
+        run: pip install -r pipeline/requirements.txt
+      - name: Build
+        run: python pipeline/build_reach_data.py --out out --version "${{ inputs.version }}" --cleanup ${{ matrix.cities }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: reach-${{ matrix.name }}
+          path: out/
+          retention-days: 7
+
+  publish:
+    needs: build
+    if: ${{ always() && needs.build.result != 'cancelled' && needs.plan.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: pipeline/requirements.txt
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: pip install -r pipeline/requirements.txt
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: reach-*
+          path: parts
+          merge-multiple: true
+      - name: Index and size report
+        run: |
+          python pipeline/build_reach_data.py --out parts --version "${{ inputs.version }}" --index
+          python3 - <<'PY'
+          import json
+          ix = json.load(open('parts/reach/v${{ inputs.version }}/index.json'))
+          rows = sorted(ix['cities'], key=lambda c: -c['bytes'])
+          print(f"{len(rows)} cities, {ix['totalBytes']/1e6:.1f} MB raw")
+          for c in rows: print(f"{c['id']:24s} {c['bytes']/1e3:9.0f} kB  nodes {c['counts']['nodes']:8d} cells {c['counts']['cells']:8d} stations {c['counts']['stations']:5d} lines {c['counts']['lines']:4d}")
+          PY
+      - name: Verify with the TypeScript engine (parity with the Transit Reach curves)
+        run: REACH_DATA_DIR=parts node --test tests/reach-parity.test.mjs
+      - name: Pack
+        run: |
+          v="${{ inputs.version }}"
+          tar -cf "reach-data-v$v.tar" -C parts reach
+          sha256sum "reach-data-v$v.tar" > SHA256SUMS
+          cp "parts/reach/v$v/index.json" index.json
+          (cd parts/reach/v$v && find . -type f -name manifest.json | sort | xargs sha256sum) > MANIFEST-SHA256SUMS
+          ls -l "reach-data-v$v.tar"; cat SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: reach-data-v${{ inputs.version }}
+          path: |
+            reach-data-v${{ inputs.version }}.tar
+            SHA256SUMS
+            MANIFEST-SHA256SUMS
+            index.json
+      - name: Publish release
+        if: ${{ inputs.publish }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v="${{ inputs.version }}"; tag="reach-data-v$v"
+          if gh release view "$tag" >/dev/null 2>&1; then echo "::error::release $tag already exists; versions are immutable"; exit 1; fi
+          n=$(python3 -c "import json;print(len(json.load(open('index.json'))['cities']))")
+          gh release create "$tag" "reach-data-v$v.tar" SHA256SUMS MANIFEST-SHA256SUMS index.json \
+            --title "Reach data v$v ($n cities)" \
+            --notes "Shared reach dataset v$v, $n cities. Spec: docs/reach-data.md. Verify with sha256sum -c SHA256SUMS. Built from commit ${{ github.sha }}."

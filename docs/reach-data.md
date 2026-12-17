@@ -64,22 +64,22 @@ for the raw files; a gzip-capable host sends them smaller.
 ```json
 { "v": 1, "models": { "<mode>": { ... assumptions ... } },
   "lines": [ { "id": 0, "mode": "m", "ref": "M1", "name": "...", "osm": "r123",
-               "stops": [stationId, ...], "rideSec": [secBetweenStops...], "dwellSec": 30,
+               "stops": [stationId, ...], "rideSec": [secBetweenStops...],
                "headwayMin": 8,
                "src": { "stops": "osm-route-relation", "ride": "model", "headway": "model-default" } } ] }
 ```
 
 One entry per directed service pattern: an OpenStreetMap route relation (one per direction in practice),
 with identical stop sequences of the same mode merged. `stops` are station ids in travel order (loops repeat
-the first stop). `rideSec[i]` is the in-vehicle time from `stops[i]` to `stops[i+1]`; `dwellSec` is the stop
-time added at every intermediate stop.
+the first stop). `rideSec[i]` is the time from `stops[i]` to `stops[i+1]` including the stop time at
+`stops[i+1]` (running time plus `models[mode].dwellSec`); the engine adds nothing else while riding.
 
 Every number carries its provenance in `src`; consumers must show it when they show a derived time:
 
 | field | values | meaning |
 |---|---|---|
 | `src.stops` | `osm-route-relation` | order and membership from OpenStreetMap route relation members, matched to the merged station of the same mode within 200 m |
-| `src.ride` | `model` | `rideSec = round(circuity x straight-line distance / cruise speed)` using `models[mode]`; this is a model, not a timetable |
+| `src.ride` | `model` | `rideSec = round(circuity x straight-line distance between the two stations / cruise speed + dwellSec)` using `models[mode]`; this is a model, not a timetable |
 | `src.ride` | `gtfs` | reserved for lines whose times come from a published GTFS feed (median scheduled time between stops). **Not produced by v1** (see "Known limits") |
 | `src.headway` | `osm-tag` | the relation's `interval` / `headway` tag (minutes) |
 | `src.headway` | `model-default` | no data: the default of `models[mode].headwayMin`. A planning assumption for a mode, not the line's real service. |
