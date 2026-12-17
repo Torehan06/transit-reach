@@ -60,8 +60,14 @@ def reference_check(result) -> Dict[str, Any]:
             'definition': 'cells whose snap distance + network distance to the nearest station of any listed mode is <= distance'}
 
 
+BOUNDARY_TOL_M = 0.05  # the files quantise weights to 1 mm and snaps to 1 cm: a cell this close to a threshold may fall either side
+
+
 def replay_coverage(walk: Dict[str, Any], pop: Dict[str, Any], stations: List[List[Any]]) -> Dict[str, Any]:
-    """Recompute coverage from the *decoded files only* (scipy Dijkstra) for every mode set in the check."""
+    """Recompute coverage from the *decoded files only* (scipy Dijkstra) for every mode set in the check.
+
+    Besides the value at each distance it returns the value at distance -/+ BOUNDARY_TOL_M (`*Lo`, `*Hi`), the
+    range any faithful reproduction of the reference must fall in."""
     from validate_analysis import mode_node_distances
     g = {'n': walk['n'], 'ea': walk['ea'], 'eb': walk['eb'], 'ew': walk['ew'], 'stations': [[s[0], s[2], s[6]] for s in stations]}
     present = sorted({s[2] for s in stations}, key=MODES.index)
@@ -75,26 +81,26 @@ def replay_coverage(walk: Dict[str, Any], pop: Dict[str, Any], stations: List[Li
         for m in picked:
             if node_d[m] is not None:
                 best[ok] = np.minimum(best[ok], node_d[m][cn[ok]] + snap[ok])
-        out[''.join(sorted(picked, key=MODES.index))] = {
-            'population': [float(cpop[best <= d].sum()) for d in CHECK_DISTANCES_M],
-            'cells': [int((best <= d).sum()) for d in CHECK_DISTANCES_M],
-        }
+        entry: Dict[str, Any] = {}
+        for key, delta in (('', 0.0), ('Lo', -BOUNDARY_TOL_M), ('Hi', BOUNDARY_TOL_M)):
+            entry['population' + key] = [float(cpop[best <= d + delta].sum()) for d in CHECK_DISTANCES_M]
+            entry['cells' + key] = [int((best <= d + delta).sum()) for d in CHECK_DISTANCES_M]
+        out[''.join(sorted(picked, key=MODES.index))] = entry
     return out
 
 
 def compare_check(check: Dict[str, Any], replay: Dict[str, Any]) -> float:
-    """Raise AssertionError if the replay disagrees with the reference; returns the worst relative population error."""
+    """Raise AssertionError unless every reference value lies within the replay's boundary range (+/- 1 resident
+    for the rounding of the reference); returns the worst relative population difference to the replay value."""
     worst = 0.0
     for key, ref in check['byModes'].items():
         got = replay[key]
         for i, d in enumerate(check['distancesM']):
-            dc = abs(ref['cells'][i] - got['cells'][i])
-            # a cell sitting within 1 mm of a threshold may flip; allow 0.02 % of cells or 3 cells
-            assert dc <= max(3, 0.0002 * ref['cells'][i]), f'{key} @ {d} m: cells {ref["cells"][i]} vs replay {got["cells"][i]}'
-            denom = max(ref['population'][i], 1.0)
-            err = abs(ref['population'][i] - got['population'][i]) / denom
-            assert err <= 0.001 or abs(ref['population'][i] - got['population'][i]) <= 2, f'{key} @ {d} m: pop {ref["population"][i]} vs replay {got["population"][i]}'
-            worst = max(worst, err)
+            assert got['cellsLo'][i] <= ref['cells'][i] <= got['cellsHi'][i], \
+                f'{key} @ {d} m: cells {ref["cells"][i]} outside replay range [{got["cellsLo"][i]}, {got["cellsHi"][i]}]'
+            assert got['populationLo'][i] - 1.0 <= ref['population'][i] <= got['population' + 'Hi'][i] + 1.0, \
+                f'{key} @ {d} m: population {ref["population"][i]} outside replay range [{got["populationLo"][i]:.1f}, {got["populationHi"][i]:.1f}]'
+            worst = max(worst, abs(ref['population'][i] - got['population'][i]) / max(ref['population'][i], 1.0))
     return worst
 
 
