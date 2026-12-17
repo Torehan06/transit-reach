@@ -59,8 +59,11 @@ def build():
                 cells_node.append(-1); cells_snap.append(0.0)
             else:
                 cells_node.append(i); cells_snap.append(round(float(rng.integers(0, 12000)) / 100, 2))
-            cells_pop.append(0.0 if rng.random() < 0.2 else round(float(rng.random() * 300), 2))
-    cells_node, cells_snap, cells_pop = np.array(cells_node), np.array(cells_snap), np.array(cells_pop)
+            u = rng.random()
+            # GHSL stores float32 residents: zeros, a long tail of a few thousandths (the case a fixed 0.01 step got wrong), and real counts
+            cells_pop.append(0.0 if u < 0.15 else float(rng.random() * 0.008) if u < 0.4 else float(rng.random() * 300))
+    cells_node, cells_snap = np.array(cells_node), np.array(cells_snap)
+    cells_pop = np.array(cells_pop, dtype=np.float32).astype(np.float64)
 
     # expected numbers from the unencoded graph (float32 Dijkstra, as the pipeline does)
     g = {'n': n, 'ea': eu, 'eb': ev, 'ew': ew, 'stations': [[s[0], s[2], s[6]] for s in stations]}
@@ -73,7 +76,7 @@ def build():
         best = np.full(len(cells_node), np.inf, dtype=np.float32)
         for m in picked:
             best[ok] = np.minimum(best[ok], cells_snap[ok].astype(np.float32) + node_d[m][cells_node[ok]])
-        by_modes[''.join(picked)] = {'population': [round(float(cells_pop[best <= d].sum()), 2) for d in DISTANCES],
+        by_modes[''.join(picked)] = {'population': [round(float(cells_pop[best <= d].sum()), 9) for d in DISTANCES],
                                      'cells': [int((best <= d).sum()) for d in DISTANCES]}
 
     keep = np.zeros(n, dtype=bool)
@@ -102,7 +105,7 @@ def build():
              'walk.bin': walk, 'pop.bin': pop}
     manifest = {'v': 1, 'dataset': 'reach', 'version': 0, 'city': 'synth', 'name': 'Synthetic', 'built': '2026-12-17',
                 'files': {k: {'bytes': len(b), 'sha256': hashlib.sha256(b).hexdigest()} for k, b in files.items()},
-                'check': {'distancesM': DISTANCES, 'totalPopulation': round(float(cells_pop.sum()), 2), 'totalCells': int(len(cells_pop)), 'byModes': by_modes}}
+                'check': {'distancesM': DISTANCES, 'totalPopulation': round(float(cells_pop.sum()), 9), 'totalCells': int(len(cells_pop)), 'byModes': by_modes}}
     files['manifest.json'] = dump(manifest)
     return files
 

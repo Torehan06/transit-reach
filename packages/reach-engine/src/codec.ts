@@ -97,18 +97,22 @@ export function decodeWalk(bytes: Uint8Array): WalkData {
 
 export function decodePop(bytes: Uint8Array): PopData {
   const { header, parts } = container(bytes, 'TRP1', 3);
-  if (header.v !== 1) throw new Error('unsupported pop.bin');
+  if (header.v !== 2 || header.popEncoding !== 'float32-byte-planes') throw new Error('unsupported pop.bin');
   const c: number = header.cells;
   const dn = readVarints(bytes, parts[0][0], parts[0][1], c);
   const snap = readVarints(bytes, parts[1][0], parts[1][1], c);
-  const pop = readVarints(bytes, parts[2][0], parts[2][1], c);
+  const planes = parts[2];
+  if (planes[1] - planes[0] !== 4 * c) throw new Error('truncated population stream');
+  const view = new DataView(new ArrayBuffer(4));
   const node = new Int32Array(c), snapM = new Float64Array(c), popOut = new Float64Array(c);
   let acc = 0;
   for (let i = 0; i < c; i++) {
     acc += dn[i];
     node[i] = acc - 1;
     snapM[i] = snap[i] / header.snapScale;
-    popOut[i] = pop[i] / header.popScale;
+    const o = planes[0] + i;
+    view.setUint8(0, bytes[o]); view.setUint8(1, bytes[o + c]); view.setUint8(2, bytes[o + 2 * c]); view.setUint8(3, bytes[o + 3 * c]);
+    popOut[i] = view.getFloat32(0, true);
   }
   return { count: c, node, snapM, pop: popOut, cellAreaKm2: header.cellAreaKm2, totalPop: header.totalPop };
 }

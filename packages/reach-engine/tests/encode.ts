@@ -41,12 +41,15 @@ export function encodePop(cells: [number, number, number][]): Uint8Array {
   const c = [...cells].sort((a, b) => a[0] - b[0]);
   const s: number[][] = [[], [], []];
   let prev = 0, total = 0;
+  const f32: number[] = [];
   for (const [node, snap, pop] of c) {
     varint(s[0], node + 1 - prev); prev = node + 1;
     varint(s[1], Math.round(snap * 100));
-    const q = Math.round(pop * 100); varint(s[2], q); total += q / 100;
+    f32.push(Math.fround(pop)); total += Math.fround(pop);
   }
-  return container('TRP1', { v: 1, cells: c.length, cellAreaKm2: 0.01, snapScale: 100, popScale: 100, totalPop: total }, s);
+  const dv = new DataView(new ArrayBuffer(4));
+  for (let k = 0; k < 4; k++) for (const v of f32) { dv.setFloat32(0, v, true); s[2].push(dv.getUint8(k)); }
+  return container('TRP1', { v: 2, cells: c.length, cellAreaKm2: 0.01, snapScale: 100, popEncoding: 'float32-byte-planes', totalPop: Math.round(total * 100) / 100 }, s);
 }
 
 /** A W x H street grid, `step` metres between neighbours, at latitude `lat`. Node id = y * W + x. */

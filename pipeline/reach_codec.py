@@ -14,7 +14,6 @@ import numpy as np
 from analysis_codec import COORD_SCALE, WEIGHT_SCALE, chord_mm, dec_varint, enc_varint, hilbert_index, unzigzag, zigzag
 
 SNAP_SCALE = 100
-POP_SCALE = 100
 CELL_AREA_KM2 = 0.01
 
 
@@ -92,21 +91,34 @@ def decode_walk(raw: bytes) -> Dict[str, Any]:
 
 
 def encode_pop(node: np.ndarray, snap_m: np.ndarray, pop: np.ndarray) -> bytes:
-    """node: stored node index per cell (-1 = not snapped); cells are sorted by node here."""
+    """node: stored node index per cell (-1 = not snapped); cells are sorted by node here.
+
+    Residents are stored losslessly as the float32 values GHSL publishes (byte planes, little-endian): rounding them
+    to a fixed step was biased because a fifth of the cells hold a few thousandths of a resident."""
     node = np.asarray(node, dtype=np.int64)
     order = np.argsort(node, kind='stable')
     cn = node[order] + 1
     snap = np.where(cn > 0, np.rint(np.asarray(snap_m, dtype=np.float64)[order] * SNAP_SCALE), 0).astype(np.int64)
-    popq = np.rint(np.asarray(pop, dtype=np.float64)[order] * POP_SCALE).astype(np.int64)
-    header = {'v': 1, 'cells': int(len(cn)), 'cellAreaKm2': CELL_AREA_KM2, 'snapScale': SNAP_SCALE, 'popScale': POP_SCALE,
-              'totalPop': round(float(popq.sum()) / POP_SCALE, 2)}
-    streams = [enc_varint(np.diff(cn, prepend=0).astype(np.uint64)), enc_varint(snap.astype(np.uint64)), enc_varint(popq.astype(np.uint64))]
+    f32 = np.asarray(pop, dtype=np.float64)[order].astype(np.float32)
+    assert np.array_equal(f32.astype(np.float64), np.asarray(pop, dtype=np.float64)[order]), 'cell population is not a float32 value'
+    bits = f32.view('<u4')
+    planes = b''.join(((bits >> (8 * k)) & 0xFF).astype(np.uint8).tobytes() for k in range(4))
+    header = {'v': 2, 'cells': int(len(cn)), 'cellAreaKm2': CELL_AREA_KM2, 'snapScale': SNAP_SCALE,
+              'popEncoding': 'float32-byte-planes', 'totalPop': round(float(f32.astype(np.float64).sum()), 2)}
+    streams = [enc_varint(np.diff(cn, prepend=0).astype(np.uint64)), enc_varint(snap.astype(np.uint64)), planes]
     return _container(b'TRP1', header, streams)
 
 
 def decode_pop(raw: bytes) -> Dict[str, Any]:
     header, parts = _split(raw, b'TRP1', 3)
+    if header.get('v') != 2 or header.get('popEncoding') != 'float32-byte-planes':
+        raise ValueError('unsupported pop.bin')
     c = header['cells']
     node = np.cumsum(dec_varint(parts[0], c).astype(np.int64)) - 1
+    planes = np.frombuffer(parts[2], dtype=np.uint8)
+    assert len(planes) == 4 * c, 'truncated population stream'
+    bits = np.zeros(c, dtype=np.uint32)
+    for k in range(4):
+        bits |= planes[k * c:(k + 1) * c].astype(np.uint32) << np.uint32(8 * k)
     return {'header': header, 'node': node, 'snap': dec_varint(parts[1], c).astype(np.float64) / header['snapScale'],
-            'pop': dec_varint(parts[2], c).astype(np.float64) / header['popScale']}
+            'pop': bits.view(np.float32).astype(np.float64)}

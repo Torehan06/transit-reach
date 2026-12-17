@@ -181,7 +181,10 @@ jobs:
         run: |
           v="${{ inputs.version }}"
           tar -cf "reach-data-v$v.tar" -C parts reach
-          sha256sum "reach-data-v$v.tar" > SHA256SUMS
+          # the engine ES module the data is verified with ships in the same release, so a consumer pins both
+          npm run build:engine
+          cp packages/reach-engine/dist/reach-engine.js reach-engine.js
+          sha256sum "reach-data-v$v.tar" reach-engine.js > SHA256SUMS
           cp "parts/reach/v$v/index.json" index.json
           (cd parts/reach/v$v && find . -type f -name manifest.json | sort | xargs sha256sum) > MANIFEST-SHA256SUMS
           ls -l "reach-data-v$v.tar"; cat SHA256SUMS
@@ -190,6 +193,7 @@ jobs:
           name: release-v${{ inputs.version }}
           path: |
             reach-data-v${{ inputs.version }}.tar
+            reach-engine.js
             SHA256SUMS
             MANIFEST-SHA256SUMS
             index.json
@@ -201,6 +205,6 @@ jobs:
           v="${{ inputs.version }}"; tag="reach-data-v$v"
           if gh release view "$tag" >/dev/null 2>&1; then echo "::error::release $tag already exists; versions are immutable"; exit 1; fi
           n=$(python3 -c "import json;print(len(json.load(open('index.json'))['cities']))")
-          gh release create "$tag" "reach-data-v$v.tar" SHA256SUMS MANIFEST-SHA256SUMS index.json \
+          gh release create "$tag" "reach-data-v$v.tar" reach-engine.js SHA256SUMS MANIFEST-SHA256SUMS index.json \
             --title "Reach data v$v ($n cities)" \
             --notes "Shared reach dataset v$v, $n cities. Spec: docs/reach-data.md. Verify with sha256sum -c SHA256SUMS. Built from commit ${{ github.sha }}."
