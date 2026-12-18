@@ -91,7 +91,7 @@ export class WhatIf {
     this.card = document.getElementById('scenario-card')!;
     this.body = document.getElementById('scenario-body')!;
     this.toggleBtn = document.getElementById('scenario-btn') as HTMLButtonElement;
-    this.toggleBtn.addEventListener('click', () => (this.active ? this.stop() : this.start()));
+    // the button is wired in main.ts, which picks this editor or the older sketch (scenario-choice.ts)
     document.getElementById('scenario-undo')!.addEventListener('click', () => this.undo());
     document.getElementById('scenario-clear')!.addEventListener('click', () => {
       this.push();
@@ -130,7 +130,7 @@ export class WhatIf {
       });
     num('wi-headway', 'headwayMin');
     num('wi-speed', 'speedKmh');
-    void this.fetchIndex();
+    this.ready = this.fetchIndex();
   }
 
   public isActive(): boolean {
@@ -142,7 +142,10 @@ export class WhatIf {
     return this.active ? encodeState(this.state) : null;
   }
 
-  /** Cities that have reach data (index.json of the dataset); the button is hidden for the others. */
+  /** Resolves once the dataset index has been read (or failed: then no city has the editor). */
+  public ready: Promise<void> = Promise.resolve();
+
+  /** Cities that have reach data (index.json of the dataset); the older sketch is used for the others. */
   private async fetchIndex(): Promise<void> {
     try {
       const r = await fetch(`${reachBaseUrl()}/index.json`);
@@ -155,11 +158,14 @@ export class WhatIf {
     this.syncAvailability();
   }
 
+  /** Cities of the reach dataset, or null while the index is still loading. */
+  public availableCities(): Set<string> | null {
+    return this.available;
+  }
+
   private syncAvailability(): void {
     if (!this.ctx) return;
-    const ok = this.available === null || this.available.has(this.ctx.cityId);
-    this.toggleBtn.classList.toggle('hidden', !ok);
-    if (!ok && this.active) this.stop();
+    if (this.available && !this.available.has(this.ctx.cityId) && this.active) this.stop();
   }
 
   public update(ctx: WhatIfContext): void {

@@ -6,6 +6,8 @@ import { AnalysisUI } from './analysis-ui';
 import { cityLabel, fillCitySelect } from './regions';
 import { ReachChart } from './reach';
 import { WhatIf } from './whatif';
+import { Sketch } from './sketch';
+import { linkTarget, scenarioKind } from './scenario-choice';
 import { decodeSketch, decodeState, stateFromSketch, WhatIfState } from './whatif-model';
 import { CircleTool } from './circle';
 import { NresEntry, loadNres, nresFor, nresPct } from './nres';
@@ -47,6 +49,7 @@ let transitMap: TransitMap;
 let compareModal: CompareModal;
 let reachChart: ReachChart;
 let scenario: WhatIf;
+let sketch: Sketch;
 let networkAnalysis: AnalysisUI;
 let circleTool: CircleTool;
 const stationCache = new Map<string, StationRecord[]>();
@@ -208,8 +211,8 @@ function parseHashState(): void {
   // wi= is the what-if editor; sk= is the older "Sketch a line" link, converted into the same editor state
   const wi = params.get('wi');
   const sk = params.get('sk');
-  const skDecoded = sk ? decodeSketch(sk) : null;
-  pendingSketch = (wi ? decodeState(wi) : null) ?? (skDecoded ? stateFromSketch(skDecoded) : null);
+  pendingWi = wi ? decodeState(wi) : null;
+  pendingSk = sk ? decodeSketch(sk) : null;
   networkAnalysis?.restore(params.get('analysis'));
   const cp = params.get('c');
   pendingCircle = cp ? CircleTool.parse(cp) : null;
@@ -224,9 +227,36 @@ let passthrough: Passthrough = { lang: null, mode: null };
 let pendingCircle: { center: [number, number]; radius: number } | null = null;
 let pendingStreetMode: StreetMode = 'time';
 let pendingArea: 'city' | 'urban' = 'city';
-let pendingSketch: WhatIfState | null = null;
+let pendingWi: WhatIfState | null = null;
+let pendingSk: { vertices: [number, number][]; spacing: number } | null = null;
 
 let pendingOverlays: string[] = [];
+
+function stopScenarios(): void {
+  if (scenario?.isActive()) scenario.stop();
+  if (sketch?.isActive()) sketch.stop();
+}
+
+/** Which tool the current city gets: the what-if editor (reach dataset cities) or the older Sketch a line. */
+function currentScenarioKind() {
+  return scenarioKind(scenario.availableCities(), state.cityId);
+}
+
+async function startNewLine(first?: [number, number]): Promise<void> {
+  await scenario.ready;
+  if (currentScenarioKind() === 'whatif') scenario.start(first);
+  else sketch.start(first);
+}
+
+function syncScenarioButton(): void {
+  if (!scenario) return;
+  const label = document.getElementById('scenario-btn-label');
+  const btn = document.getElementById('scenario-btn');
+  const whatif = currentScenarioKind() === 'whatif';
+  if (label) label.textContent = whatif ? 'What if: new line' : 'Sketch a line';
+  btn?.setAttribute('aria-label', whatif ? 'What-if: draw a new line and stations' : 'Sketch a new line (older estimate)');
+  btn?.classList.remove('hidden');
+}
 
 function syncHashState(): void {
   const params = new URLSearchParams();
@@ -244,6 +274,8 @@ function syncHashState(): void {
   }
   const wi = scenario?.shareParam();
   if (wi) params.set('wi', wi);
+  const sk = sketch?.shareParam();
+  if (sk) params.set('sk', sk);
   const analysis = networkAnalysis?.shareParam();
   if (analysis) params.set('analysis', analysis);
   const cp = circleTool?.shareParam();
@@ -255,6 +287,11 @@ function populateCitySelector(): void {
   const cities = Object.values(manifest.cities);
   fillCitySelect(citySelect, cities);
   fillCitySelect(mobileCitySelect, cities);
+  // show the city from the link right away; selectCity() only runs once the map is ready, and until then the
+  // selects would show the first option of the list
+  citySelect.value = state.cityId;
+  mobileCitySelect.value = state.cityId;
+  mobileCityName.textContent = manifest.cities[state.cityId]?.name ?? '';
 }
 
 function renderModeToggles(): void {
@@ -479,6 +516,8 @@ function updateAnalysis(): void {
   reachChart?.update({ cityId: state.cityId, enabledModes: state.enabledModes, distanceM: state.distanceM, unit: state.unit });
   circleTool?.update({ modes: [...state.enabledModes], distanceM: state.distanceM, unit: state.unit });
   scenario?.update({ cityId: state.cityId, cityName: city.name });
+  sketch?.update({ modes: [...state.enabledModes], distanceM: state.distanceM, unit: state.unit, cityPop: city.ghsl_pop, cityName: city.name });
+  syncScenarioButton();
 }
 
 function onSettingsChanged(): void {
@@ -544,7 +583,7 @@ async function selectCity(cityId: string): Promise<void> {
   }
   renderModeToggles();
   updateCoverageKPIs();
-  if (scenario?.isActive()) scenario.stop();
+  stopScenarios();
   if (circleTool?.isActive()) circleTool.stop();
   gapsList.innerHTML = '<p class="gaps-empty">The largest clusters of people beyond the walking distance, in the area on screen.</p>';
   resetBarriers();
@@ -744,10 +783,18 @@ async function bootstrap(): Promise<void> {
         pendingCircle = null;
         transitMap.map.once('idle', () => circleTool.start(cp.center, cp.radius));
       }
-      const sk = pendingSketch;
-      if (sk) {
-        pendingSketch = null;
-        transitMap.map.once('idle', () => scenario.load(sk));
+      const wi = pendingWi;
+      const sk = pendingSk;
+      pendingWi = pendingSk = null;
+      if (wi || sk) {
+        transitMap.map.once('idle', () => {
+          void scenario.ready.then(() => {
+            const kind = scenarioKind(scenario.availableCities(), state.cityId);
+            const target = linkTarget(kind, { wi: wi ? 'wi' : null, sk: sk ? 'sk' : null });
+            if (target === 'whatif') scenario.load(wi ?? stateFromSketch(sk!));
+            else if (target === 'sketch') sketch.load(sk!.vertices, sk!.spacing);
+          });
+        });
       }
     },
     onZoom: (z) => updateLegendZoom(z),
@@ -755,7 +802,7 @@ async function bootstrap(): Promise<void> {
   });
 
   networkAnalysis = new AnalysisUI(transitMap, state, () => syncHashState(), () => {
-    if (scenario?.isActive()) scenario.stop();
+    stopScenarios();
     if (circleTool?.isActive()) circleTool.stop();
     sheet.snapTo('peek');
   }, () => sheet.snapTo('peek'), () => (state.area === 'city' ? currentCity().ghsl_pop : null));
@@ -766,7 +813,7 @@ async function bootstrap(): Promise<void> {
       if (active) networkAnalysis?.stopDrawing();
       document.body.classList.toggle('circle-active', active);
       if (active) {
-        if (scenario.isActive()) scenario.stop();
+        stopScenarios();
         sheet.snapTo('peek');
       }
       updateAnalysis();
@@ -774,13 +821,21 @@ async function bootstrap(): Promise<void> {
     () => syncHashState()
   );
 
-  scenario = new WhatIf(transitMap, (active) => {
+  const onScenarioActive = (active: boolean) => {
     if (active) networkAnalysis?.stopDrawing();
     document.body.classList.toggle('scenario-active', active);
     if (active && circleTool.isActive()) circleTool.stop();
     if (active) sheet.snapTo('peek');
     updateAnalysis();
-  }, () => syncHashState());
+  };
+  scenario = new WhatIf(transitMap, onScenarioActive, () => syncHashState());
+  sketch = new Sketch(transitMap, onScenarioActive, () => syncHashState());
+  void scenario.ready.then(syncScenarioButton);
+  document.getElementById('scenario-btn')!.addEventListener('click', () => {
+    if (scenario.isActive()) scenario.stop();
+    else if (sketch.isActive()) sketch.stop();
+    else void startNewLine();
+  });
 
   document.getElementById('barriers-btn')!.addEventListener('click', () => {
     const res = findBarriers(transitMap, [...state.enabledModes]);
@@ -803,7 +858,7 @@ async function bootstrap(): Promise<void> {
       (g) => transitMap.map.flyTo({ center: [g.lon, g.lat], zoom: Math.max(transitMap.map.getZoom(), 13) }),
       (g) => {
         transitMap.map.flyTo({ center: [g.lon, g.lat], zoom: Math.max(transitMap.map.getZoom(), 12.5) });
-        scenario.start([g.lon, g.lat]);
+        void startNewLine([g.lon, g.lat]);
       }
     );
     sheet.snapTo(sheet.current, false);
