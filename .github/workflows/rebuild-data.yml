@@ -184,6 +184,8 @@ jobs:
 
   assemble:
     needs: [plan, ghsl, build]
+    permissions:
+      contents: write   # gh release create (the workflow default is read-only)
     # Never assemble a dataset with a failed chunk: re-run the failed jobs, then this one follows.
     if: ${{ always() && needs.plan.result == 'success' && (needs.ghsl.result == 'success' || needs.ghsl.result == 'skipped') && (needs.build.result == 'success' || needs.build.result == 'skipped') }}
     runs-on: ubuntu-latest
