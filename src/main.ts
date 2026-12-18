@@ -14,6 +14,7 @@ import { UcStats, loadUrbanData, ucFor, urbanManifest } from './urban';
 import { findGaps, renderGaps } from './gaps';
 import { BottomSheet } from './sheet';
 import atlasCities from './atlas-cities.json';
+import { mountBrand } from './brand';
 import { DeepLink, Passthrough, atlasUrl, deepLinkParams, parseDeepLink, parsePassthrough } from './deeplink';
 import { InspectResult, StreetMode, TransitMap } from './map';
 import {
@@ -215,6 +216,7 @@ function parseHashState(): void {
 }
 
 /** A neighbourhood the Atlas sent us to (#at=, bb=, nm=, nb=), kept in the URL while its city is open. */
+let brandBar: { setValue(id: string): void } | null = null;
 let deepLink: DeepLink | null = null;
 /** lang= and mode= belong to the Atlas; Transit Reach is English only and passes them through to every link back. */
 let passthrough: Passthrough = { lang: null, mode: null };
@@ -528,6 +530,7 @@ async function selectCity(cityId: string): Promise<void> {
   const city = currentCity();
 
   citySelect.value = cityId;
+  brandBar?.setValue(cityId);
   mobileCitySelect.value = cityId;
   mobileCityName.textContent = city.name;
   mobileCitySelect.setAttribute('aria-label', `City: ${cityLabel(city)}`);
@@ -678,6 +681,21 @@ async function bootstrap(): Promise<void> {
   parseHashState();
 
   populateCitySelector();
+  brandBar = mountBrand({
+    cities: () => Object.values(manifest.cities),
+    cityId: () => state.cityId,
+    pickCity: (id) => {
+      void selectCity(id);
+      sheet?.snapTo('peek');
+    },
+    // the Atlas link carries where the map is looking, or the neighbourhood the Atlas sent us from while it is still the focus
+    place: () => {
+      if (deepLink && deepLink.city === state.cityId) return { lon: deepLink.at[0], lat: deepLink.at[1], unitId: deepLink.unitId };
+      const c = transitMap?.map.getCenter();
+      return c ? { lon: c.lng, lat: c.lat } : null;
+    },
+    passthrough: () => passthrough,
+  });
   updateDistanceUI();
 
   compareModal = new CompareModal((cid) => {

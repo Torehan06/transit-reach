@@ -2202,3 +2202,23 @@ body.area-urban .mobile-kpis {
 @media (max-width: 767px) {
   .deeplink-pill { top: calc(max(10px, env(safe-area-inset-top)) + 54px); font-size: 0.74rem; }
 }
+
+/* ── Shared product strip (src/shared/brand) ──
+   The strip sits above the app. #app becomes the containing block of every fixed panel, so their offsets
+   (top: 16px, bottom sheets, pills) are measured from under the strip without editing each one. */
+body {
+  display: flex;
+  flex-direction: column;
+}
+#app {
+  flex: 1 1 auto;
+  height: auto;
+  min-height: 0;
+  position: relative;
+  contain: layout;
+}
+.city-select-wrap,
+#mobile-city-select,
+.mobile-city-pill .chevron {
+  display: none !important;
+}
