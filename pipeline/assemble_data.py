@@ -27,6 +27,7 @@ def main() -> None:
     out = build_city.PUBLIC_DATA
     ordered = [c['id'] for c in build_city.load_cities_config()]
     want = a.cities.split() if a.cities else ordered
+    cfg_warnings = {c['id']: c['data_warning'] for c in build_city.load_cities_config() if c.get('data_warning')}
     merged = {'cities': {}}
     seen_files = set()
     for part in sorted(d for d in a.parts.iterdir() if d.is_dir()):
@@ -41,6 +42,10 @@ def main() -> None:
                 merged.setdefault(k, v)
         for cid, entry in s['cities'].items():
             assert cid not in merged['cities'], f'{cid} built by two chunks'
+            # the warning text lives in cities.json: take the current one even if the chunk was built before it was edited
+            warn = cfg_warnings.get(cid)
+            if warn:
+                entry['data_warning'] = warn
             merged['cities'][cid] = entry
         for name in ('summary_uc.json', 'summary_nres.json'):
             f = root / name
