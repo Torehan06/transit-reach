@@ -13,6 +13,8 @@ import { drawBarriers, findBarriers, renderBarriers } from './barriers';
 import { UcStats, loadUrbanData, ucFor, urbanManifest } from './urban';
 import { findGaps, renderGaps } from './gaps';
 import { BottomSheet } from './sheet';
+import atlasCities from './atlas-cities.json';
+import { DeepLink, Passthrough, atlasUrl, deepLinkParams, parseDeepLink, parsePassthrough } from './deeplink';
 import { InspectResult, StreetMode, TransitMap } from './map';
 import {
   DEFAULT_DISTANCE_M,
@@ -177,6 +179,14 @@ function parseHashState(): void {
   if (cid && manifest.cities[cid]) {
     state.cityId = cid;
   }
+  const dl = parseDeepLink(params, (id) => Boolean(manifest.cities[id]));
+  if (dl) {
+    deepLink = dl;
+    state.cityId = dl.city;
+  } else if (cid && deepLink && deepLink.city !== state.cityId) {
+    clearDeepLink();
+  }
+  passthrough = parsePassthrough(params);
   const rawD = params.get('d');
   if (rawD !== null && rawD !== '') {
     const d = Number(rawD);
@@ -204,6 +214,11 @@ function parseHashState(): void {
   pendingCircle = cp ? CircleTool.parse(cp) : null;
 }
 
+/** A neighbourhood the Atlas sent us to (#at=, bb=, nm=, nb=), kept in the URL while its city is open. */
+let deepLink: DeepLink | null = null;
+/** lang= and mode= belong to the Atlas; Transit Reach is English only and passes them through to every link back. */
+let passthrough: Passthrough = { lang: null, mode: null };
+
 let pendingCircle: { center: [number, number]; radius: number } | null = null;
 let pendingStreetMode: StreetMode = 'time';
 let pendingArea: 'city' | 'urban' = 'city';
@@ -220,6 +235,11 @@ function syncHashState(): void {
   if (reachChart?.overlays.length) params.set('cmp', reachChart.overlays.join('.'));
   if (state.area === 'urban') params.set('a', 'u');
   if (streetMode === 'reach') params.set('s', 'r');
+  if (passthrough.lang) params.set('lang', passthrough.lang);
+  if (passthrough.mode) params.set('mode', passthrough.mode);
+  if (deepLink && deepLink.city === state.cityId) {
+    for (const [k, v] of Object.entries(deepLinkParams(deepLink))) params.set(k, v);
+  }
   const wi = scenario?.shareParam();
   if (wi) params.set('wi', wi);
   const analysis = networkAnalysis?.shareParam();
@@ -328,6 +348,34 @@ function updateLegendZoom(zoom: number): void {
   legendPpd.textContent = `1 dot = ${ppd.toLocaleString()} people`;
 }
 
+const deepPill = document.getElementById('deeplink-pill') as HTMLElement;
+const deepName = document.getElementById('deeplink-name') as HTMLElement;
+const deepBack = document.getElementById('deeplink-back') as HTMLAnchorElement;
+
+/** Frame the neighbourhood the Atlas sent us to and offer the way back (same language and mode). */
+function showDeepLink(): void {
+  if (!deepLink) return;
+  transitMap.focusPlace(deepLink.at, deepLink.bbox, deepLink.name);
+  const back = atlasUrl(atlasCities, deepLink.city, deepLink.at[0], deepLink.at[1], passthrough, deepLink.unitId);
+  deepName.textContent = deepLink.name || 'Place from the Neighborhood Atlas';
+  if (back) deepBack.href = back;
+  deepBack.classList.toggle('hidden', !back);
+  deepPill.classList.remove('hidden');
+}
+
+function clearDeepLink(): void {
+  deepLink = null;
+  transitMap?.clearFocus();
+  deepPill?.classList.add('hidden');
+}
+
+function inspectAtlasLink(lon: number, lat: number): string {
+  const href = atlasUrl(atlasCities, state.cityId, lon, lat, passthrough);
+  return href
+    ? `<a class="inspect-atlas" href="${escapeHtml(href)}" target="_blank" rel="noopener">Neighborhood profile in the Atlas ↗</a>`
+    : '';
+}
+
 function renderInspectCard(res: InspectResult | null): void {
   lastInspect = res;
   if (!res) {
@@ -395,7 +443,7 @@ function renderInspectCard(res: InspectResult | null): void {
         .join('')}</div>`
     : '';
 
-  inspectBody.innerHTML = primaryHtml + othersHtml;
+  inspectBody.innerHTML = primaryHtml + othersHtml + inspectAtlasLink(best.station.lon, best.station.lat);
 }
 
 function escapeHtml(s: string): string {
@@ -475,6 +523,7 @@ async function loadStations(cityId: string): Promise<StationRecord[]> {
 
 async function selectCity(cityId: string): Promise<void> {
   if (!manifest.cities[cityId]) return;
+  if (deepLink && deepLink.city !== cityId) clearDeepLink();
   state.cityId = cityId;
   const city = currentCity();
 
@@ -512,6 +561,7 @@ async function selectCity(cityId: string): Promise<void> {
       state.showStations
     );
     if (state.cityId === cityId) networkAnalysis?.refresh();
+    if (state.cityId === cityId && deepLink?.city === cityId) showDeepLink();
   } catch (err) {
     console.error('Error loading city:', err);
   } finally {
@@ -579,9 +629,16 @@ function bindEvents(): void {
   document.getElementById('mobile-compare-btn')?.addEventListener('click', openCompare);
 
 
+  document.getElementById('deeplink-close')?.addEventListener('click', () => {
+    clearDeepLink();
+    syncHashState();
+  });
+
   window.addEventListener('hashchange', () => {
     const prevCity = state.cityId;
+    const prevDeep = deepLink;
     parseHashState();
+    if (deepLink && deepLink !== prevDeep && state.cityId === prevCity) showDeepLink();
     if (state.cityId !== prevCity) {
       void selectCity(state.cityId).then(() => onSettingsChanged()); // also sync slider/filters from the new hash
     } else {
