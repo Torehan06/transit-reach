@@ -17,7 +17,7 @@ on:
         description: 'Cities built per job'
         default: '6'
       reuse_run:
-        description: "Optional run id of an earlier run of this workflow whose chunk artifacts are merged in"
+        description: "Optional run id(s), separated by spaces, of earlier runs of this workflow whose chunk artifacts are merged in"
         default: ''
       schedules:
         description: 'Also build GTFS frequent-service schedules (downloads the feeds listed in pipeline/gtfs_sources.json)'
@@ -198,14 +198,18 @@ jobs:
           cache: pip
           cache-dependency-path: pipeline/requirements.txt
       - run: pip install -r pipeline/requirements.txt
-      - name: Chunks of an earlier run
+      - name: Chunks of earlier runs
         if: ${{ inputs.reuse_run != '' }}
-        uses: actions/download-artifact@v4
-        with:
-          pattern: chunk-*
-          path: parts
-          run-id: ${{ inputs.reuse_run }}
-          github-token: ${{ github.token }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REUSE: ${{ inputs.reuse_run }}
+        run: |
+          # several run ids may be given, separated by spaces; an artifact name found in more than one run is taken from the latest id listed
+          for r in $REUSE; do
+            gh run download "$r" --repo "${{ github.repository }}" --pattern 'chunk-*' --dir "parts-$r"
+            mkdir -p parts; cp -a "parts-$r"/. parts/; rm -rf "parts-$r"
+          done
+          ls parts | wc -l
       - name: Chunks of this run
         if: ${{ needs.plan.outputs.count != '0' }}
         uses: actions/download-artifact@v4
@@ -215,7 +219,7 @@ jobs:
       - name: Assemble public/data
         env:
           # a trial run over a few cities checks only those; "all" checks every city in cities.json
-          ONLY: ${{ inputs.cities != 'all' && inputs.cities || '' }}
+          ONLY: ${{ inputs.cities != 'all' && inputs.cities != 'none' && inputs.cities || '' }}
         run: |
           ls parts | head -300
           python pipeline/assemble_data.py parts ${ONLY:+--cities "$ONLY"}
@@ -247,7 +251,7 @@ jobs:
           fi
         env:
           GH_TOKEN: ${{ github.token }}
-          ONLY: ${{ inputs.cities != 'all' && inputs.cities || '' }}
+          ONLY: ${{ inputs.cities != 'all' && inputs.cities != 'none' && inputs.cities || '' }}
       - name: Pack
         run: |
           du -sm public/data
