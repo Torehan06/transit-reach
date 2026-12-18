@@ -25,7 +25,10 @@ def main() -> None:
     p.add_argument('--cities', help='space separated ids to check (default: all of cities.json)')
     p.add_argument('--max-mb', type=float, default=950)
     a = p.parse_args()
-    cfg = a.cities.split() if a.cities else [c['id'] for c in json.loads((ROOT / 'cities.json').read_text())]
+    cities_cfg = json.loads((ROOT / 'cities.json').read_text())
+    cfg = a.cities.split() if a.cities else [c['id'] for c in cities_cfg]
+    # a city with no stations in OpenStreetMap is allowed only when cities.json says so (data_warning)
+    no_stations_ok = {c['id'] for c in cities_cfg if c.get('data_warning')}
     summary = json.loads((DATA / 'summary.json').read_text(encoding='utf-8'))['cities']
     bad = []
     for cid in cfg:
@@ -36,7 +39,7 @@ def main() -> None:
             bad.append(f'{cid}: no tiles')
         try:
             st = json.loads((DATA / 'stations' / f'{cid}.json').read_text(encoding='utf-8'))
-            assert st, 'empty'
+            assert st or cid in no_stations_ok, 'empty'
         except Exception as e:  # noqa: BLE001
             bad.append(f'{cid}: stations {e!r}')
         if not summary[cid].get('ghsl_pop', 0) > 0:
