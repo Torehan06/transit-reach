@@ -124,7 +124,11 @@ export class AnalysisUI {
       const request = ++this.request;
       this.loading = true; this.render();
       try {
-        const [data, sched, stations, featureFile] = await Promise.all([loadAnalysis(state.cityId), fetch(asset(`data/schedules/${state.cityId}.json`)).catch(() => null), fetch(asset(`data/stations/${state.cityId}.json`)).catch(() => null), loadFeatures(asset('data/features.json'))]);
+        // features.json says which cities have a schedule file; requesting it for the others would only be a 404.
+        // If features.json is missing, fall back to asking for the file.
+        const featureFile = await loadFeatures(asset('data/features.json'));
+        const hasSchedule = featureFile ? Boolean(featuresFor(featureFile, state.cityId)?.schedules) : true;
+        const [data, sched, stations] = await Promise.all([loadAnalysis(state.cityId), hasSchedule ? fetch(asset(`data/schedules/${state.cityId}.json`)).catch(() => null) : Promise.resolve(null), fetch(asset(`data/stations/${state.cityId}.json`)).catch(() => null)]);
         const schedule = sched?.ok ? await sched.json().catch(() => null) as Schedule | null : null;
         let validSchedule = false; let validData = false;
         if (stations?.ok && crypto.subtle) { const hash = await crypto.subtle.digest('SHA-256', await stations.arrayBuffer()); const hex = [...new Uint8Array(hash)].map(x => x.toString(16).padStart(2, '0')).join(''); validSchedule = hex === schedule?.stationFingerprint; validData = hex === data?.stationFingerprint; }

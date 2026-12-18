@@ -224,7 +224,7 @@
       <!-- What-if transit editor (was "Sketch a line") -->
       <button id="scenario-btn" class="scenario-btn" type="button" aria-label="What-if: draw a new line and stations">
         <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 15 L8 9 L12 12 L17 5"/><circle cx="3" cy="15" r="1.6" fill="currentColor"/><circle cx="17" cy="5" r="1.6" fill="currentColor"/></svg>
-        <span>What if: new line</span>
+        <span id="scenario-btn-label">What if: new line</span>
       </button>
       <div id="scenario-card" class="scenario-card whatif-card hidden" role="region" aria-label="What-if transit editor" aria-live="polite">
         <div class="scenario-top">
@@ -255,6 +255,25 @@
           <button id="scenario-clear" class="text-btn" type="button">Clear</button>
           <button id="scenario-share" class="text-btn hidden" type="button">Share</button>
           <button id="scenario-done" class="text-btn strong" type="button">Done</button>
+        </div>
+      </div>
+
+      <!-- Sketch a line: older straight-line estimate, used in cities that are not in the shared reach dataset -->
+      <div id="sketch-card" class="scenario-card hidden" role="status" aria-live="polite">
+        <div class="scenario-top">
+          <span class="scenario-title">Sketch a line <small class="sketch-tag">older estimate</small></span>
+          <div class="seg-toggle" role="group" aria-label="Station spacing">
+            <button type="button" class="seg-btn" data-spacing="400">400 m</button>
+            <button type="button" class="seg-btn active" data-spacing="800">800 m</button>
+            <button type="button" class="seg-btn" data-spacing="1600">1.6 km</button>
+          </div>
+        </div>
+        <div id="sketch-body" class="scenario-body"></div>
+        <div class="scenario-actions">
+          <button id="sketch-undo" class="text-btn" type="button">Undo</button>
+          <button id="sketch-clear" class="text-btn" type="button">Clear</button>
+          <button id="sketch-share" class="text-btn hidden" type="button">Share</button>
+          <button id="sketch-done" class="text-btn strong" type="button">Done</button>
         </div>
       </div>
 
