@@ -74,13 +74,16 @@ test('decodes the real Delft v2 bundle and reproduces the v1-derived covered pop
   assert.ok(Math.abs(total - 107834.189) < 0.5, `total ${total}`);
   // Reference numbers computed in Python from the original v1 graph (scipy Dijkstra).
   const reference = { t: [32103.876, 68699.008, 87420.027], c: [5081.003, 19245.637, 42091.159] };
+  const mismatches = [];
+  const nearly = (a, b) => Math.abs(a - b) < 1;
   for (const [mode, expected] of Object.entries(reference)) {
     const dist = modeDistances(data, new Set([mode]));
     [400, 800, 1200].forEach((threshold, i) => {
       const covered = data.cells.reduce((n, c) => n + (cellCovered(c, dist, threshold) ? c[2] : 0), 0);
-      assert.ok(Math.abs(covered - expected[i]) < 1, `${mode}@${threshold}: ${covered} vs ${expected[i]}`);
+      if (!nearly(covered, expected[i])) mismatches.push(`${mode}@${threshold}: ${covered} vs ${expected[i]}`);
     });
   }
+  assert.deepEqual(mismatches, [], `covered residents differ from the reference: ${mismatches.join('; ')}`);
 });
 
 // ── edge snapping ──
