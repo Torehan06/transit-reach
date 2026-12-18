@@ -1,0 +1,40 @@
+/* Shared product-family header strip and city picker, v1. Dependency free. Used by the Neighborhood Atlas and Transit Reach.
+   Colours come from the host page's own variables (Atlas: --bg --ink --mute --line --soft --acc; Transit Reach: --surface-solid --text
+   --text-muted --border-strong --teal), so each app keeps its own dark and light themes. Everything here is prefixed brand-. */
+.brand-strip,.brand-pop{--b-bg:var(--bg,var(--surface-solid,#141619));--b-ink:var(--ink,var(--text,#e6e8ea));--b-mute:var(--mute,var(--text-muted,#9da3aa));--b-line:var(--line,var(--border-strong,#2f3338));--b-soft:var(--soft,rgba(127,127,127,.14));--b-acc:var(--acc,var(--teal,#8ab4f8))}
+#brand{flex:none;min-height:calc(38px + env(safe-area-inset-top,0px))}
+.brand-strip{flex:none;box-sizing:border-box;height:calc(38px + env(safe-area-inset-top,0px));padding:env(safe-area-inset-top,0px) 12px 0;display:flex;align-items:center;gap:14px;background:var(--b-bg);color:var(--b-ink);border-bottom:1px solid var(--b-line);font:600 13px/1 var(--f,var(--font,system-ui,sans-serif));position:relative;z-index:1200}
+.brand-strip *{box-sizing:border-box}
+.brand-mark{display:inline-flex;align-items:center;gap:8px;color:var(--b-ink);text-decoration:none;flex:none;font-weight:700;letter-spacing:.01em}
+.brand-mark svg{width:20px;height:20px;flex:none}
+.brand-sw{display:flex;align-items:stretch;height:100%;gap:2px;min-width:0}
+.brand-sw a,.brand-sw span{display:inline-flex;align-items:center;padding:0 10px;color:var(--b-mute);text-decoration:none;font-weight:600;white-space:nowrap;border-bottom:2px solid transparent;margin-bottom:-1px}
+.brand-sw a:hover{color:var(--b-ink)}
+.brand-sw [aria-current=page]{color:var(--b-ink);border-bottom-color:var(--b-ink)}
+.brand-sp{flex:1 1 auto}
+.brand-pick{position:relative;flex:0 1 auto;min-width:0}
+.brand-pick>button{display:inline-flex;align-items:center;gap:8px;height:28px;max-width:100%;padding:0 10px;border:1px solid var(--b-line);border-radius:2px;background:var(--b-bg);color:var(--b-ink);font:inherit;cursor:pointer}
+.brand-pick>button:hover{border-color:var(--b-mute)}
+.brand-pick>button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.brand-pick>button svg{width:10px;height:6px;flex:none}
+.brand-strip :focus-visible,.brand-pop :focus-visible{outline:2px solid var(--b-acc);outline-offset:1px}
+.brand-pop{position:absolute;top:calc(100% + 6px);inset-inline-end:0;width:min(340px,calc(100vw - 16px));max-height:min(70vh,520px);display:flex;flex-direction:column;background:var(--b-bg);color:var(--b-ink);border:1px solid var(--b-line);border-radius:2px;box-shadow:0 8px 24px rgba(0,0,0,.35);z-index:1300;font:400 14px/1.35 var(--f,var(--font,system-ui,sans-serif))}
+.brand-pop[hidden]{display:none}
+.brand-pop input{margin:8px;height:36px;padding:0 10px;border:1px solid var(--b-line);border-radius:2px;background:var(--b-bg);color:var(--b-ink);font:inherit;font-size:16px}
+.brand-pop ul{list-style:none;margin:0;padding:0 0 4px;overflow-y:auto;overscroll-behavior:contain}
+.brand-pop li.g{padding:10px 12px 4px;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--b-mute)}
+.brand-pop li.o{display:flex;justify-content:space-between;gap:10px;padding:7px 12px;cursor:pointer}
+.brand-pop li.o small{color:var(--b-mute);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.brand-pop li.o[aria-selected=true]{background:var(--b-soft)}
+.brand-pop li.o[data-cur]{font-weight:700}
+.brand-pop p{margin:0;padding:10px 12px;color:var(--b-mute)}
+.brand-pop .f{display:block;padding:10px 12px;border-top:1px solid var(--b-line);color:var(--b-acc);text-decoration:none;font-size:13px}
+.brand-pop .f:hover{text-decoration:underline}
+@media(max-width:620px){
+  .brand-strip{gap:8px;padding-inline:8px}
+  .brand-mark b{display:none}
+  .brand-sw a,.brand-sw span{padding:0 7px}
+  .brand-pick{position:static}
+  .brand-pop{position:fixed;top:calc(38px + env(safe-area-inset-top,0px) + 4px);inset-inline:8px;width:auto;max-height:calc(100dvh - 60px - env(safe-area-inset-top,0px))}
+}
+@media(prefers-reduced-motion:no-preference){.brand-sw a,.brand-sw span{transition:color .12s}}

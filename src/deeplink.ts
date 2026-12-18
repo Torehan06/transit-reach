@@ -84,3 +84,16 @@ export function atlasUrl(cities: CityTable, cityId: string, lon: number, lat: nu
   if (pt.mode) q.set('mode', pt.mode);
   return `${ATLAS_BASE}${slug}/?${q.toString()}${unitId ? '#' + encodeURIComponent(unitId) : ''}`;
 }
+
+/** Atlas URL for the current city and place, or null when the Atlas has no page for the city. */
+export function atlasHref(cities: CityTable, cityId: string, place: { lon: number; lat: number; unitId?: string } | null, pt: Passthrough): string | null {
+  if (!atlasSlug(cities, cityId)) return null;
+  if (!place) {
+    const slug = atlasSlug(cities, cityId)!;
+    const q = new URLSearchParams();
+    if (pt.lang) q.set('lang', pt.lang);
+    if (pt.mode) q.set('mode', pt.mode);
+    return `${ATLAS_BASE}${slug}/${q.toString() ? '?' + q.toString() : ''}`;
+  }
+  return atlasUrl(cities, cityId, place.lon, place.lat, pt, place.unitId ?? '');
+}
