@@ -17,7 +17,7 @@
   else root.Brand = api;
 })(typeof self !== 'undefined' ? self : typeof globalThis !== 'undefined' ? globalThis : this, function () {
   const VERSION = 1;
-  const FAMILY = 'Open City Tools';
+  const FAMILY = 'Mahalle';
   const DEFAULT = { atlas: 'Neighborhoods', transit: 'Transit', nav: 'Product', picker: 'City', search: 'Search cities', none: 'No city matches' };
   // Intl region codes of the continents, so headings follow the page language (UN M49)
   const CONT = { Europe: '150', Asia: '142', Africa: '002', 'North America': '003', 'South America': '005', Oceania: '009' };
