@@ -30,7 +30,7 @@ Interactive static web app showing how much of each city—and how many of its r
 Generated city data (`public/data/`) is not committed to git; it is distributed via GitHub Releases. To run locally, either run the pipeline below or download the latest data release into `public/`:
 
 ```bash
-gh release download data-v3 --pattern transit-reach-data.tar --dir /tmp
+gh release download data-v4 --pattern transit-reach-data.tar --dir /tmp
 tar -xf /tmp/transit-reach-data.tar -C public
 ```
 
