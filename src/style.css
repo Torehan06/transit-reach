@@ -2163,3 +2163,42 @@ body.area-urban .mobile-kpis {
     max-height: 44vh;
   }
 }
+
+/* ── Place sent from the Neighborhood Atlas ── */
+.focus-pin {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--amber);
+  border: 3px solid #fff;
+  box-shadow: 0 0 0 2px rgba(15, 22, 36, 0.7), 0 2px 8px rgba(0, 0, 0, 0.5);
+}
+.deeplink-pill {
+  position: fixed;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: min(560px, calc(100vw - 24px));
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--surface-solid);
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  padding: 6px 8px 6px 14px;
+  font-size: 0.78rem;
+  color: var(--text);
+  box-shadow: var(--shadow);
+  z-index: 41;
+}
+.deeplink-pill.hidden { display: none; }
+.focus-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--amber); flex: none; }
+.deeplink-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.deeplink-back { color: var(--teal); font-weight: 600; text-decoration: none; white-space: nowrap; }
+.deeplink-back:hover { text-decoration: underline; }
+.deeplink-back.hidden { display: none; }
+.inspect-atlas { display: block; margin-top: 8px; color: var(--teal); font-size: 0.78rem; font-weight: 600; text-decoration: none; }
+.inspect-atlas:hover { text-decoration: underline; }
+@media (max-width: 767px) {
+  .deeplink-pill { top: calc(max(10px, env(safe-area-inset-top)) + 54px); font-size: 0.74rem; }
+}

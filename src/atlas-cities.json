@@ -1,0 +1,41 @@
+{
+ "_comment": "Single source of truth for city ids shared by the Atlas and Transit Reach. map: Atlas city slug -> city id in the shared reach dataset and Transit Reach, where they differ (cities not listed use their own slug). atlas: every city that has an Atlas page; Transit Reach links to the Atlas only for these. Transit Reach keeps a copy (src/atlas-cities.json) that its CI compares with this file.",
+ "map": {
+  "losangeles": "los-angeles",
+  "mexicocity": "mexico-city",
+  "newyork": "new-york",
+  "sanfrancisco": "san-francisco",
+  "washington": "washington-dc"
+ },
+ "atlas": [
+  "adana",
+  "almaty",
+  "amsterdam",
+  "ankara",
+  "astana",
+  "barcelona",
+  "berlin",
+  "boston",
+  "bursa",
+  "chicago",
+  "istanbul",
+  "izmir",
+  "london",
+  "losangeles",
+  "madrid",
+  "melbourne",
+  "mexicocity",
+  "milan",
+  "newyork",
+  "osaka",
+  "paris",
+  "philadelphia",
+  "sanfrancisco",
+  "shymkent",
+  "stockholm",
+  "sydney",
+  "tokyo",
+  "toronto",
+  "washington"
+ ]
+}

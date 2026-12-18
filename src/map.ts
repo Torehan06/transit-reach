@@ -446,6 +446,30 @@ export class TransitMap {
     this.applyLayerVisibility();
   }
 
+  private focusMarker: maplibregl.Marker | null = null;
+
+  /** Frame a place sent from the Atlas (point, and its bounding box when given) and mark the point. */
+  public focusPlace(at: [number, number], bbox: [number, number, number, number] | null, label: string): void {
+    this.clearFocus();
+    const el = document.createElement('div');
+    el.className = 'focus-pin';
+    el.setAttribute('role', 'img');
+    el.setAttribute('aria-label', label || 'Place from the Neighborhood Atlas');
+    this.focusMarker = new maplibregl.Marker({ element: el }).setLngLat(at).addTo(this.map);
+    const desktop = (this.map.getContainer().clientWidth || window.innerWidth) >= 768;
+    const padding = desktop ? { top: 60, bottom: 80, left: 400, right: 60 } : { top: 110, bottom: 220, left: 30, right: 30 };
+    if (bbox) {
+      this.map.fitBounds([[bbox[0], bbox[1]], [bbox[2], bbox[3]]], { padding, maxZoom: 15, duration: 600 });
+    } else {
+      this.map.easeTo({ center: at, zoom: 14, duration: 600 });
+    }
+  }
+
+  public clearFocus(): void {
+    this.focusMarker?.remove();
+    this.focusMarker = null;
+  }
+
   public fitCurrentCity(duration = 550): void {
     if (!this.ready || !this.currentCity) return;
     const [west, south, east, north] = this.currentCity.bounds;
