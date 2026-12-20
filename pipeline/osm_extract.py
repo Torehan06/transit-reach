@@ -1116,7 +1116,7 @@ def extract_city_osm(city: Dict[str, Any], cache_dir: Path, *, include_m12=True)
         )
         all_stations.extend(merged)
 
-    if include_m12 and city["id"] == "istanbul":
+    if include_m12 and city["id"].split("__")[0] == "istanbul":  # city, urban-centre and non-residential passes
         from m12 import pin_shared
         pin_shared(all_stations, utm_crs)
 
