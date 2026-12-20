@@ -9,7 +9,7 @@ import time
 import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Set, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
 
 import numpy as np
 import osmium
@@ -81,6 +81,7 @@ class RawCandidate:
     name: str
     stop_area_id: Optional[int]
     priority: int  # 3=station/ferry/aerialway, 2=tram_stop/halt/pt_station, 1=platform/stop_pos
+    routed: bool = False  # member of an active route relation of this mode
 
 
 @dataclass
@@ -379,6 +380,28 @@ def _not_open_yet(tags: Dict[str, str]) -> bool:
     return False
 
 
+def _construction_station(tags: Dict[str, str]) -> bool:
+    """A station or stop that is still being built (lifecycle tagging)."""
+    railway = tags.get("railway", "")
+    return (
+        tags.get("construction:railway") in ("station", "halt", "stop", "tram_stop")
+        or bool(tags.get("construction:station"))
+        or (railway == "construction" and tags.get("construction") in ("station", "halt", "stop", "tram_stop"))
+        or (railway in ("station", "halt", "stop", "tram_stop") and tags.get("construction") == "yes")
+    )
+
+
+def _same_station(a: str, b: str) -> bool:
+    """Normalized names that may label one complex; an unnamed side matches."""
+    return not a or not b or a == b or (len(a) >= 4 and len(b) >= 4 and (a in b or b in a))
+
+
+# Rail stops within this distance of a same-name station under construction are
+# treated as part of it unless an active route serves them or a station node opens them.
+CONSTRUCTION_SITE_RADIUS = 250.0
+RAIL_MODES = ("m", "t", "c", "u")
+
+
 def _classify_route_relation(
     tags: Dict[str, str],
     overrides: Dict[str, Any],
@@ -668,6 +691,7 @@ def _merge_mode_stations(
     boundary_utm: BaseGeometry,
     utm_to_wgs: pyproj.Transformer,
     start_id: int,
+    construction_sites: Sequence[Tuple[float, float, str]] = (),
 ) -> List[MergedStation]:
     """Cluster duplicate OSM station/platform/stop nodes of the same mode into one station."""
     if not candidates:
@@ -737,6 +761,11 @@ def _merge_mode_stations(
     ent_arr = np.array(subway_entrances, dtype=np.float64) if (mode == "m" and subway_entrances) else None
     ent_tree = cKDTree(ent_arr) if ent_arr is not None else None
 
+    site_tree = site_norms = None
+    if mode in RAIL_MODES and construction_sites:
+        site_tree = cKDTree(np.array([(x, y) for x, y, _ in construction_sites], dtype=np.float64))
+        site_norms = [_normalize_name(n) for _, _, n in construction_sites]
+
     boundary_dist_tol = 200.0 if mode == "f" else 50.0
     prep_boundary = prep(boundary_utm)
 
@@ -772,6 +801,12 @@ def _merge_mode_stations(
         cx = float(np.mean([m.x for m in top_members]))
         cy = float(np.mean([m.y for m in top_members]))
         clon, clat = utm_to_wgs.transform(cx, cy)
+
+        if site_tree is not None and max_prio < 3 and not any(m.routed for m in members):
+            norm = _normalize_name(best_name) if named_members else ""
+            if any(_same_station(site_norms[k], norm)
+                   for k in site_tree.query_ball_point([cx, cy], r=CONSTRUCTION_SITE_RADIUS)):
+                continue
 
         # Deduplicated access points (10m grid rounding)
         access_map: Dict[Tuple[int, int], Tuple[float, float]] = {}
@@ -868,6 +903,7 @@ def extract_city_osm(city: Dict[str, Any], cache_dir: Path, *, include_m12=True)
     rendered_ways: List[Tuple[str, List[int]]] = []
 
     pending_aerialway_nodes: List[Tuple[int, float, float, float, float, str, Optional[int], Set[str]]] = []
+    construction_sites: List[Tuple[float, float, str]] = []
 
     elem_key_filter = osmium.filter.KeyFilter(
         "highway",
@@ -907,6 +943,10 @@ def extract_city_osm(city: Dict[str, Any], cache_dir: Path, *, include_m12=True)
                     subway_entrances.append((x, y))
                 continue
 
+            if _construction_station(tags):
+                x, y = to_utm.transform(lon, lat)
+                construction_sites.append((x, y, tags.get("name", "")))
+
             rel_m = member_modes.get(("n", n.id), set())
             if tags.get("aerialway") == "station" and not tags.get("piste:type") and tags.get("sport") != "skiing":
                 x, y = to_utm.transform(lon, lat)
@@ -937,6 +977,7 @@ def extract_city_osm(city: Dict[str, Any], cache_dir: Path, *, include_m12=True)
                         name=name,
                         stop_area_id=sa_id,
                         priority=prio,
+                        routed=m in rel_m,
                     )
                 )
         elif obj.is_way():
@@ -949,6 +990,12 @@ def extract_city_osm(city: Dict[str, Any], cache_dir: Path, *, include_m12=True)
             if aw in ("cable_car", "gondola") and not tags.get("piste:type"):
                 for nd in w.nodes:
                     aerialway_station_nodes.add(nd.ref)
+
+            if _construction_station(tags):
+                pts = [(nd.lon, nd.lat) for nd in w.nodes if nd.location.valid()]
+                if pts:
+                    x, y = to_utm.transform(sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts))
+                    construction_sites.append((x, y, tags.get("name", "")))
 
             rel_m = member_modes.get(("w", w.id), set())
             if (
@@ -983,6 +1030,7 @@ def extract_city_osm(city: Dict[str, Any], cache_dir: Path, *, include_m12=True)
                                             name=name,
                                             stop_area_id=sa_id,
                                             priority=prio,
+                                            routed=m in rel_m,
                                         )
                                     )
 
@@ -1033,6 +1081,7 @@ def extract_city_osm(city: Dict[str, Any], cache_dir: Path, *, include_m12=True)
                     name=name,
                     stop_area_id=sa_id,
                     priority=3,
+                    routed="u" in rel_m,
                 )
             )
 
@@ -1063,8 +1112,13 @@ def extract_city_osm(city: Dict[str, Any], cache_dir: Path, *, include_m12=True)
             boundary_utm=boundary_utm,
             utm_to_wgs=to_wgs,
             start_id=len(all_stations),
+            construction_sites=construction_sites,
         )
         all_stations.extend(merged)
+
+    if include_m12 and city["id"] == "istanbul":
+        from m12 import pin_shared
+        pin_shared(all_stations, utm_crs)
 
     return CityOSMData(
         boundary_wgs84=boundary_wgs84,

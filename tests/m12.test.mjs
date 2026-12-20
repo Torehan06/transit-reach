@@ -32,6 +32,6 @@ test('published station totals and 800 m coverage match the shared engine refere
   assert.equal(stats.coveredPop, check.byModes.mtcbfu.population[i]);
   assert.equal(stats.coveredAreaKm2, check.byModes.mtcbfu.cells[i] * 0.01);
   const mile = computeCityCoverage(city, modes, DEFAULT_DISTANCE_M, summary.bucket_step_m);
-  assert.equal(Math.round(mile.coveredPop), 10197049);
-  assert.equal(mile.coveredAreaKm2.toFixed(2), '570.20');
+  assert.equal(Math.round(mile.coveredPop), 10197032);
+  assert.equal(mile.coveredAreaKm2.toFixed(2), '569.27');
 });

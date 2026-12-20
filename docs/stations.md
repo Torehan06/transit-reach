@@ -27,8 +27,9 @@ public/reach/v2/ID, using the existing [reach schema](reach-data.md).
 [Geofabrik Turkey](https://download.geofabrik.de/europe/turkey.html), 19 Dec 2026.
 M12 uses relations 23131333/23131334 and the eleven OSM nodes in pipeline/m12.py.
 Metro İstanbul [lists the nine operating stations and two exceptions](https://www.metro.istanbul/Hatlarimiz/HatDetay?hat=M12).
-Yenisahra and Çarşı share metro rows with M4 and M5. Tütüncü Mehmet Efendi has
-a separate Marmaray connection. Walking uses GHSL GHS-POP 2025 and the existing
+Yenisahra and Çarşı share metro rows with M4 and M5. Each shared row stays on
+its original M4 or M5 station node, and the M12 platforms join it as walking
+access points. Tütüncü Mehmet Efendi has a separate Marmaray connection. Walking uses GHSL GHS-POP 2025 and the existing
 OSM street graph. See README for the toolchain.
 
 From an empty output directory in a clean checkout, put turkey-261219.osm.pbf
@@ -56,6 +57,17 @@ original M4/M5 stations. Both runs keep the same street graph, entrances and
 population. The UI interpolates 100 m buckets at 1,609 m. The release comparison
 also includes unrelated changes in OSM since data-v4, so it is a different delta.
 
+## Stations under construction
+
+A station or stop tagged with a lifecycle prefix (construction:railway=station,
+railway=construction with construction=station, construction=yes) is never a
+row. Untagged rail stop positions and platforms within 250 m of such a node with
+the same name are dropped with it unless an active route relation serves them or
+an open railway=station node joins them. In Istanbul this removes metro rows at
+Beşiktaş and Kabataş on the M7 extension ([Metro İstanbul](https://www.metro.istanbul/Hatlarimiz/HatDetay?hat=M7)
+operates Yıldız–Mahmutbey) and at Terminal 2 on M11, whose station node is also
+under construction.
+
 ## Migration
 
 See [MIGRATION.md](../MIGRATION.md). The shared set comes from src/atlas-cities.json.
@@ -72,8 +84,8 @@ unpopulated cells. Estimated residents are rounded after interpolation.
 
 | Walk | Same graph without M12 | Opening day | M12 gain |
 |---|---:|---:|---:|
-| 800 m | 261.53 km² · 5,225,124 | 267.91 km² · 5,361,542 | 6.38 km² · 136,418 |
-| 1,609 m | 561.12 km² · 10,036,352 | 570.20 km² · 10,197,049 | 9.08 km² · 160,697 |
+| 800 m | 260.94 km² · 5,224,168 | 267.32 km² · 5,360,586 | 6.38 km² · 136,418 |
+| 1,609 m | 560.18 km² · 10,036,335 | 569.27 km² · 10,197,032 | 9.08 km² · 160,697 |
 
 The original data-v4 site at 1,609 m covers 561.58 km² and about 10,043,863 people.
-The two site snapshots therefore differ by 8.62 km² and about 153,187 people.
+The two site snapshots therefore differ by 7.69 km² and about 153,169 people.
