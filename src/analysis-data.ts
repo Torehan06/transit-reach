@@ -1,4 +1,4 @@
-import { cityAsset } from './station-catalog';
+import { cityAsset } from './station-catalog.ts';
 import type { AnalysisData } from './network-analysis';
 import type { ModeCode } from './types';
 
