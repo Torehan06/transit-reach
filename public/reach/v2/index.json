@@ -1,0 +1,1 @@
+{"v":1,"dataset":"reach","version":2,"cities":[{"id":"istanbul","name":"Istanbul","bytes":5565403,"manifestSha256":"e5c20747ba634f6763a4052ba26fa74bacdc6128f380579f04929123938c38a1","counts":{"stations":428,"lines":71,"nodes":404934,"edges":547025,"cells":267490},"totals":{"population":14079827.71,"areaKm2":2674.9}}],"totalBytes":5565403}

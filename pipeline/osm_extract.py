@@ -809,7 +809,7 @@ def _merge_mode_stations(
     return merged
 
 
-def extract_city_osm(city: Dict[str, Any], cache_dir: Path) -> CityOSMData:
+def extract_city_osm(city: Dict[str, Any], cache_dir: Path, *, include_m12=True) -> CityOSMData:
     """Run full OSM extraction: boundary, transit stations, and walkable street graph."""
     pbf_path = ensure_city_pbf(city, cache_dir)
     boundary_wgs84, boundary_utm, utm_crs = extract_boundary(pbf_path, city)
@@ -1048,6 +1048,10 @@ def extract_city_osm(city: Dict[str, Any], cache_dir: Path) -> CityOSMData:
     dx = node_x[edge_v] - node_x[edge_u]
     dy = node_y[edge_v] - node_y[edge_u]
     edge_len = np.hypot(dx, dy).astype(np.float32)
+
+    if not include_m12 and city["id"] == "istanbul":
+        from m12 import without_m12
+        raw_candidates["m"] = without_m12(raw_candidates["m"], utm_crs, pbf_path)
 
     # Deduplicate / merge stations per mode
     all_stations: List[MergedStation] = []

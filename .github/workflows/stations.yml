@@ -1,0 +1,28 @@
+name: Station parity
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '17 4 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  stations:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 pipeline/test_station_sync.py
+      - name: Compare with paired PR branch when present, otherwise main
+        env:
+          BRANCH: ${{ github.head_ref }}
+          PEER: https://github.com/Torehan06/neighborhood-atlas.git
+        run: |
+          ref=main
+          if [[ -n "$BRANCH" ]] && git ls-remote --exit-code "$PEER" "refs/heads/$BRANCH" > /dev/null; then
+            ref="$BRANCH"
+          fi
+          git clone --depth 1 --branch "$ref" --filter=blob:none --sparse "$PEER" ../peer
+          git -C ../peer sparse-checkout set data/network data/reach src public/network public/reach
+          python3 pipeline/station_sync.py ../peer
