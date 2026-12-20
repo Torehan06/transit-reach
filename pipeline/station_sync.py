@@ -37,6 +37,8 @@ def sync(transit, atlas, update=False):
         reach = transit / "public/reach/v2"
         dest = atlas / "data/reach/v2"
         manifest = json.loads((reach / city / "manifest.json").read_text())
+        if set(manifest["files"]) != {"stations.json", "lines.json", "walk.bin", "pop.bin"}:
+            raise ValueError(f"{city}: unexpected graph files")
         for name in ["index.json", f"{city}/manifest.json"] + [f"{city}/{n}" for n in manifest["files"]]:
             if update:
                 (dest / name).parent.mkdir(parents=True, exist_ok=True)

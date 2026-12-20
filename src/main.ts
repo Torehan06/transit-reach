@@ -1,4 +1,4 @@
-import { Network, overlay } from './station-catalog';
+import { Network, overlay, snapshots } from './station-catalog';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import './style.css';
 
@@ -539,7 +539,7 @@ function onSettingsChanged(): void {
   syncHashState();
 }
 
-let istanbul: Network | undefined;
+const networks = new Map<string, Network>();
 
 function dataAssetUrl(relPath: string): string {
   const base = new URL(import.meta.env.BASE_URL, window.location.origin);
@@ -550,12 +550,12 @@ async function loadStations(cityId: string): Promise<StationRecord[]> {
   const cached = stationCache.get(cityId);
   if (cached) return cached;
 
-  const url = dataAssetUrl(cityId === 'istanbul' ? 'network/istanbul.json' : `data/stations/${cityId}.json`);
+  const url = dataAssetUrl(snapshots.has(cityId) ? `network/${cityId}.json` : `data/stations/${cityId}.json`);
   const resp = await fetch(url, { cache: 'no-cache' });
   if (!resp.ok) throw new Error(`Failed to fetch stations for ${cityId}`);
   const payload = await resp.json();
-  if (cityId === 'istanbul') istanbul = payload;
-  const tuples: StationTuple[] = cityId === 'istanbul' ? payload.stations : payload;
+  if (snapshots.has(cityId)) networks.set(cityId, payload);
+  const tuples: StationTuple[] = networks.get(cityId)?.stations ?? payload;
   const records: StationRecord[] = tuples.map(([id, mode, name, lon, lat, inside]) => ({
     id,
     mode,
@@ -607,7 +607,7 @@ async function selectCity(cityId: string): Promise<void> {
       state.distanceM,
       state.showDots,
       state.showStations,
-      cityId === 'istanbul' ? istanbul : undefined
+      networks.get(cityId)
     );
     if (state.cityId === cityId) networkAnalysis?.refresh();
     if (state.cityId === cityId && deepLink?.city === cityId) showDeepLink();

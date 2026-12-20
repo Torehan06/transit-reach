@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 CACHE = Path(os.environ.get("M12_CACHE", ROOT / "cache/compare")).resolve()
 BASE_TR = "d76696c67db3c268ae745ed62dcefaaab21528da"
 BASE_ATLAS = "3a53f572d4260f06c08f7245a95bb3d5daa0f4bf"
-NEW_ATLAS = "3194c6892a4ea6594b600ffd2d82976e93378dfd"
+NEW_ATLAS = "e45a23df425a7ebf3ca67422c8ff564d9b77ec3c"
 OWNER = "Torehan06"
 DIGEST = "4b663943e7acc38cb5b7e176ced299fc45d6b96dbb6eeae1f1ecb3e8a45b02e1"
 
@@ -58,7 +58,7 @@ def release():
 
 def atlas(sha):
     dest = CACHE / ("atlas-" + sha)
-    if (dest / "istanbul/index.html").exists():
+    if (dest / "istanbul/index.html").is_file():
         return dest
     with tempfile.TemporaryDirectory(dir=CACHE) as tmp:
         work = Path(tmp)

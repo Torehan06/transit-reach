@@ -64,3 +64,16 @@ and graph in both repositories. Stage the matching Atlas PR under the same branc
 name. Run the Atlas measurement and build steps in its docs/stations.md. Both
 workflows compare against the matching branch on PRs, main otherwise, and run
 daily. The mismatch test is python3 pipeline/test_station_sync.py.
+
+### Istanbul coverage audit
+
+These figures are all modes, city limits. Area counts 100 m land cells, including
+unpopulated cells. Estimated residents are rounded after interpolation.
+
+| Walk | Same graph without M12 | Opening day | M12 gain |
+|---|---:|---:|---:|
+| 800 m | 261.53 km² · 5,225,124 | 267.91 km² · 5,361,542 | 6.38 km² · 136,418 |
+| 1,609 m | 561.12 km² · 10,036,352 | 570.20 km² · 10,197,049 | 9.08 km² · 160,697 |
+
+The original data-v4 site at 1,609 m covers 561.58 km² and about 10,043,863 people.
+The two site snapshots therefore differ by 8.62 km² and about 153,187 people.

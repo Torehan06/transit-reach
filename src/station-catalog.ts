@@ -8,30 +8,38 @@ export type Network = {
 };
 
 // An incremental snapshot takes precedence over the unchanged data-v4 archive.
+export const snapshots = new Set<string>();
+
 export function cityAsset(city: string, path: string): string {
-  return (city === 'istanbul' ? 'network/' : 'data/') + path;
+  return (snapshots.has(city) ? 'network/' : 'data/') + path;
 }
 
 export async function overlay<T>(cities: Record<string, T>, filename: string) {
   const url = new URL(import.meta.env.BASE_URL + 'network/' + filename, location.origin);
   const r = await fetch(url, {cache: 'no-cache'});
   if (!r.ok) throw new Error('Missing station snapshot ' + filename);
-  Object.assign(cities, (await r.json()).cities);
+  const patch = (await r.json()).cities;
+  if (filename === 'summary.json') {
+    for (const id of Object.keys(patch)) snapshots.add(id);
+  }
+  Object.assign(cities, patch);
 }
 
 export function serviceFeatures(network?: Network): GeoJSON.FeatureCollection {
   const features: GeoJSON.Feature[] = [];
-  for (const line of network?.lines ?? []) {
+  if (!network) return {type: 'FeatureCollection', features};
+  for (const line of network.lines) {
     const {ref, mode} = line;
     features.push({type:'Feature', properties:{mode}, geometry:{type:'MultiLineString',
       coordinates:line.geometry.map(segment => segment.map(([lat, lon]) => [lon, lat]))}});
     for (const stop of line.stops) {
       const closed = stop.status === 'not_yet_open';
-      const [, , name, lon, lat] = closed
-        ? [null, null, stop.name, stop.lon, stop.lat] as const : network!.stations[stop.id];
+      const [name, lon, lat] = closed
+        ? [stop.name, stop.lon, stop.lat] as const
+        : [network.stations[stop.id][2], network.stations[stop.id][3], network.stations[stop.id][4]] as const;
       const detail = closed ? ' · Not yet open' : stop.transfer ? ' ↔ ' + stop.transfer : '';
       features.push({type:'Feature', geometry:{type:'Point', coordinates:[lon, lat]},
-        properties:{mode, closed, label:ref + ' · ' + name + detail}});
+        properties:{mode, closed, label:ref + ' · ' + name.replace('60.Yıl', '60. Yıl') + detail}});
     }
   }
   return {type:'FeatureCollection', features};
