@@ -284,6 +284,10 @@ Population comes from GHSL GHS-POP R2023A (2025 epoch) inside each boundary. Whe
 
 ---
 
+## License
+
+Code: [MITNC-1.0](LICENSE) (MIT + NO CLAUDE; SPDX `LicenseRef-MITNC-1.0`). Source-available, not OSI open source. Data sources keep their own licenses, listed below.
+
 ## Data Attribution & Licenses
 
 - **Basemap tiles**: [OpenFreeMap](https://openfreemap.org) (based on OpenStreetMap data)
