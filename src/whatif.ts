@@ -155,6 +155,7 @@ export class WhatIf {
     } catch {
       this.available = new Set();
     }
+    this.available.add("istanbul");
     this.syncAvailability();
   }
 
@@ -477,7 +478,7 @@ export class WhatIf {
     this.info = null;
     this.error = '';
     this.render();
-    const p = this.call({ type: 'load', base: reachBaseUrl(), cityId: ctx.cityId }).then((r) => {
+    const p = this.call({ type: 'load', base: ctx.cityId === 'istanbul' ? new URL(import.meta.env.BASE_URL + 'reach/v2', location.origin).href : reachBaseUrl(), cityId: ctx.cityId }).then((r) => {
       if (!r.ok || r.type !== 'load') throw new Error(r.ok ? 'unexpected reply' : r.error);
       this.info = r.info;
       // links remember positions, not ids: re-attach to existing stations
@@ -587,7 +588,7 @@ export class WhatIf {
     const head = this.state.headwayMin ?? m.headwayMin;
     const reach = this.reachShown();
     const rides = info.rideSources.join(', ');
-    return `<p class="scenario-note wi-label">Dataset reach-data ${REACH_VERSION}, built ${info.built}${reach ? ' · ride times of the new line are a model' : ''}</p>
+    return `<p class="scenario-note wi-label">Dataset reach-data ${this.ctx?.cityId === 'istanbul' ? 'v2' : REACH_VERSION}, built ${info.built}${reach ? ' · ride times of the new line are a model' : ''}</p>
       <details class="wi-method">
         <summary>Method and data</summary>
         <p class="scenario-note">Same files and engine as the Neighborhood Atlas: OpenStreetMap streets and stations, GHSL R2023A population (100 m cells).

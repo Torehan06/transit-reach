@@ -1,3 +1,4 @@
+import { Network, overlay } from './station-catalog';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import './style.css';
 
@@ -158,6 +159,7 @@ async function setArea(area: 'city' | 'urban'): Promise<void> {
   if (area === 'urban') {
     try {
       urbanData = await loadUrbanData(dataAssetUrl('data/summary_uc.json'));
+      await overlay(urbanData, 'summary_uc.json');
     } catch {
       boundaryNoteEl.textContent = 'Urban-area data could not be loaded.';
       return;
@@ -537,6 +539,8 @@ function onSettingsChanged(): void {
   syncHashState();
 }
 
+let istanbul: Network | undefined;
+
 function dataAssetUrl(relPath: string): string {
   const base = new URL(import.meta.env.BASE_URL, window.location.origin);
   return new URL(relPath, base).href;
@@ -546,10 +550,12 @@ async function loadStations(cityId: string): Promise<StationRecord[]> {
   const cached = stationCache.get(cityId);
   if (cached) return cached;
 
-  const url = dataAssetUrl(`data/stations/${cityId}.json`);
+  const url = dataAssetUrl(cityId === 'istanbul' ? 'network/istanbul.json' : `data/stations/${cityId}.json`);
   const resp = await fetch(url, { cache: 'no-cache' });
   if (!resp.ok) throw new Error(`Failed to fetch stations for ${cityId}`);
-  const tuples = (await resp.json()) as StationTuple[];
+  const payload = await resp.json();
+  if (cityId === 'istanbul') istanbul = payload;
+  const tuples: StationTuple[] = cityId === 'istanbul' ? payload.stations : payload;
   const records: StationRecord[] = tuples.map(([id, mode, name, lon, lat, inside]) => ({
     id,
     mode,
@@ -600,7 +606,8 @@ async function selectCity(cityId: string): Promise<void> {
       state.enabledModes,
       state.distanceM,
       state.showDots,
-      state.showStations
+      state.showStations,
+      cityId === 'istanbul' ? istanbul : undefined
     );
     if (state.cityId === cityId) networkAnalysis?.refresh();
     if (state.cityId === cityId && deepLink?.city === cityId) showDeepLink();
@@ -708,6 +715,7 @@ async function bootstrap(): Promise<void> {
     throw new Error(`Could not load summary.json (${resp.status})`);
   }
   manifest = (await resp.json()) as SummaryManifest;
+  await overlay(manifest.cities, 'summary.json');
 
   const cityIds = Object.keys(manifest.cities);
   if (cityIds.length === 0) {
@@ -758,7 +766,8 @@ async function bootstrap(): Promise<void> {
 
   if (manifest.has_nres) {
     loadNres(dataAssetUrl('data/summary_nres.json'))
-      .then((d) => {
+      .then(async (d) => {
+        await overlay(d, 'summary_nres.json');
         nresData = d;
         compareModal.nresSource = nresSource;
         reachChart.nresSource = nresSource;

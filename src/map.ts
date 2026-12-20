@@ -1,6 +1,7 @@
 import maplibregl, { ExpressionSpecification, FilterSpecification, GeoJSONSource, MapLayerMouseEvent, MapMouseEvent } from 'maplibre-gl';
 import { Protocol } from 'pmtiles';
 import { CitySummary, MODES, MODE_BY_CODE, ModeCode, StationRecord } from './types';
+import { Network, serviceFeatures, cityAsset } from './station-catalog';
 import { traceWalk } from './route';
 
 const OPENFREEMAP_STYLE = 'https://tiles.openfreemap.org/styles/dark';
@@ -187,6 +188,20 @@ export class TransitMap {
       },
     });
 
+    this.map.addSource('service', {type:'geojson', data:serviceFeatures()});
+    this.map.addLayer({id:'service-track', source:'service', type:'line',
+      filter:['==', ['geometry-type'], 'LineString'],
+      paint:{'line-color':'#c1d32f', 'line-width':3}}, 'stations-layer');
+    this.map.addLayer({id:'service-stop', source:'service', type:'circle',
+      filter:['==', ['geometry-type'], 'Point'],
+      paint:{'circle-radius':5, 'circle-stroke-width':2, 'circle-stroke-color':'#c1d32f',
+        'circle-color':['case', ['==',['get','closed'],true], '#3a3a3a', '#fff']}});
+    this.map.on('click', 'service-stop', e => {
+      const point = e.features?.[0];
+      if (!this.clickOverride && point)
+        new maplibregl.Popup().setLngLat(e.lngLat).setText(point.properties.label).addTo(this.map);
+    });
+
     // Inspect connector line + highlight rings
     this.map.addLayer({
       id: 'inspect-line-layer',
@@ -320,7 +335,8 @@ export class TransitMap {
     enabledModes: Set<ModeCode>,
     distanceM: number,
     showDots: boolean,
-    showStations: boolean
+    showStations: boolean,
+    network?: Network
   ): Promise<void> {
     if (!this.ready) return;
 
@@ -352,7 +368,7 @@ export class TransitMap {
     this.fitCurrentCity(0);
 
     const base = new URL(import.meta.env.BASE_URL, window.location.origin);
-    const pmtilesUrl = new URL(`data/tiles/${city.id}.pmtiles`, base).href;
+    const pmtilesUrl = new URL(cityAsset(city.id, `tiles/${city.id}.pmtiles`), base).href;
 
     this.map.addSource('city-tiles', {
       type: 'vector',
@@ -429,6 +445,7 @@ export class TransitMap {
       beforeLayer
     );
 
+    (this.map.getSource('service') as GeoJSONSource).setData(serviceFeatures(network));
     // Update stations GeoJSON
     const stSource = this.map.getSource('stations-src') as GeoJSONSource | undefined;
     if (stSource) {
@@ -546,12 +563,16 @@ export class TransitMap {
       this.map.setLayoutProperty('dots-layer', 'visibility', this.lastShowDots ? 'visible' : 'none');
     }
     if (this.map.getLayer('stations-layer')) {
+      this.applyStationFilter();
       this.map.setLayoutProperty('stations-layer', 'visibility', this.lastShowStations ? 'visible' : 'none');
     }
   }
 
   private applyStationFilter(): void {
     if (!this.map.getLayer('stations-layer')) return;
+    const visible = this.lastShowStations && this.lastEnabledModes.includes('m');
+    for (const id of ['service-track', 'service-stop'])
+      this.map.setLayoutProperty(id, 'visibility', visible ? 'visible' : 'none');
     if (this.lastEnabledModes.length === 0) {
       this.map.setFilter('stations-layer', ['==', ['get', 'mode'], '__none__']);
     } else {

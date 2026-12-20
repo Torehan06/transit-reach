@@ -5,7 +5,6 @@ from routing import compute_walking_distances
 from osm_extract import extract_city_osm
 
 
-
 def main():
     city = next(c for c in load_cities_config() if c["id"] == "istanbul")
     results = []
