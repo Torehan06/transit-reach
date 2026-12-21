@@ -1,3 +1,4 @@
+import { cityAsset } from './station-catalog.ts';
 import type { AnalysisData } from './network-analysis';
 import type { ModeCode } from './types';
 
@@ -131,7 +132,7 @@ export async function loadAnalysis(city: string): Promise<AnalysisData | null> {
     if ((manifest.version !== 1 && manifest.version !== 2) || manifest.compression !== 'gzip' || !Array.isArray(manifest.cities) || !manifest.cities.includes(city)) return null;
     const format = manifest.version === 2 ? manifest.formats?.[city] : 'v1';
     if (format !== 'v1' && format !== 'v2') return null;
-    const response = await fetch(asset(`data/analysis/${city}.${format === 'v2' ? 'bin.gz' : 'json.gz'}`));
+    const response = await fetch(asset(cityAsset(city, `analysis/${city}.${format === 'v2' ? 'bin.gz' : 'json.gz'}`)));
     if (!response.ok) return null;
     const bytes = await gunzipIfNeeded(await response.arrayBuffer());
     if (!bytes) return null;

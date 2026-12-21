@@ -379,3 +379,18 @@ python pipeline/build_baskentray_schedules.py cache/gtfs/tcdd-sincan-kayas-2025.
 The operator states its timetable is effective from 15 December 2024 and describes weekday peak service. This is a representative weekday 08:00–09:00 Europe/Istanbul snapshot for Başkentray commuter rail only; the source does not provide a dated holiday or exception calendar, so the listed dates are not verified individual service days. Ankara's other modes and unmatched stations remain unknown. PDF checksums are recorded in the output. Rebuild schedules whenever station files change; stale fingerprints prevent their use.
 
 For the November 2026 local rebuild, the retained Ankara slice has SHA-256 `09bcea70361c46747a785993272c1f4a533b45b34c430f6512c27facfda7187b`. Its source was Geofabrik's Turkey latest extract; the corresponding [2026-11-24 dated extract](https://download.geofabrik.de/europe/turkey/turkey-261124.osm.pbf) has publisher MD5 `f0ad1924d1d4e3535facb1341e633ed4`. The downloaded national file was removed before its checksum was measured, so that publisher checksum was not independently compared with it. The Dutch provincial sources were Geofabrik's [Utrecht 2026-11-24](https://download.geofabrik.de/europe/netherlands/utrecht/utrecht-261124.osm.pbf) and [Zuid-Holland 2026-11-24](https://download.geofabrik.de/europe/netherlands/zuid-holland/zuid-holland-261124.osm.pbf) extracts; their retained city-slice SHA-256 hashes are Utrecht `1abade301728f427bee8612bac20a4153211f28307fa5d5089cf6d396efb5a50`, Delft `b926f339ebee9757838df54da185650b0de568e5046f97ef06d70396a1136a18`, The Hague `7a711dd7897da3953e37d59f5565cbe37ce8a13810e1371034cd6f7be14958a6`, and Rotterdam `7f991b1720ee87aa8a33729cab4d7594d15cdac084bfa01d4c19762f8aeddcd9`.
+
+## Compare Istanbul before and after M12
+
+Run `python3 pipeline/compare.py` from a fresh clone of this branch on macOS or Linux
+with Python 3.12+, Git, Node 22+, npm and an authenticated GitHub CLI. It caches
+the pinned release, Atlas builds and two production builds in cache/compare.
+Allow several GB and network access on first run. Expired Atlas artifacts are
+rebuilt from the pinned source. Ctrl-C stops the four loopback servers.
+
+| Site | Original | New |
+|---|---|---|
+| Transit Reach | [4180](http://localhost:4180/transit-reach/#city=istanbul) | [4181](http://localhost:4181/transit-reach/#city=istanbul) |
+| Neighborhood Atlas | [4182](http://localhost:4182/istanbul/) | [4183](http://localhost:4183/istanbul/) |
+
+[Station schema, sources and rebuild](docs/stations.md) · [Remaining migrations](MIGRATION.md)
